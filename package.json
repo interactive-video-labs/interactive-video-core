@@ -43,7 +43,7 @@
   "bugs": {
     "url": "https://github.com/interactive-video-labs/interactive-video-core/issues"
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.25.1",
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^10.0.1",
