@@ -88,6 +88,13 @@
         max-height: 200px;
         overflow-y: auto;
       }
+
+      #protection-status {
+        margin-top: 12px;
+        max-width: 800px;
+        color: #374151;
+        font-size: 14px;
+      }
     </style>
   </head>
 
@@ -111,6 +118,9 @@
       <button id="clearDecisionHistory">Clear Decision History</button>
     </div>
 
+    <div id="protection-status">
+      Protection active: context menu blocked, download/PiP controls disabled, save shortcut blocked
+    </div>
     <div id="log"></div>
 
     <script type="module">
@@ -125,9 +135,38 @@
         }
 
         const decisionAdapterType = document.getElementById('decisionAdapterType').value;
+        const initialExpiry = Date.now() + 30_000;
 
         const playerConfig = {
           videoUrl: 'https://interactive-video-labs.github.io/assets/sample-video.mp4',
+          protection: {
+            preventContextMenu: true,
+            disableDownloadAttribute: true,
+            disablePictureInPicture: true,
+            blockSaveShortcut: true,
+            watermark: {
+              enabled: true,
+              text: 'IVLabs demo • session_89a',
+              opacity: 0.15,
+            },
+            expiresAt: initialExpiry,
+            refreshBeforeExpiryMs: 10_000,
+            onStreamTokenExpiring: async ({ videoUrl, expiresAt }) => {
+              log('Stream token refresh requested.');
+
+              // Replace this demo response with a signed URL returned by your authorization API.
+              const nextExpiry = Date.now() + 30_000;
+              log(
+                `Stream token refreshed (demo): ${videoUrl} ` +
+                  `(previous expiry ${new Date(expiresAt).toISOString()})`,
+              );
+
+              return {
+                signedUrl: videoUrl,
+                expiresAt: nextExpiry,
+              };
+            },
+          },
           // subtitlesUrl: "./test.vtt",
           cues: [
             {
