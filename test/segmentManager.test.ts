@@ -63,6 +63,18 @@ describe('SegmentManager', () => {
 
       expect(videoElement.play).toHaveBeenCalled();
     });
+
+    it('should use the refreshed main URL when a segment ends', () => {
+      segmentManager.playSegment('segment1.mp4');
+      segmentManager.refreshMainVideoSource('main.mp4', 'refreshed-main.mp4');
+
+      const endedCallback = (videoElement.addEventListener as vi.Mock).mock.calls.find(
+        (call) => call[0] === 'ended',
+      )[1];
+      endedCallback();
+
+      expect(videoElement.src).toBe('refreshed-main.mp4');
+    });
   });
 
   describe('ended event handling', () => {

@@ -11,6 +11,7 @@ import type {
   AnalyticsEvent,
   PlayerState,
   HTMLVideoElementWithControlsList,
+  PlayerProtectionConfig,
   Translations,
   AnalyticsPayload,
   DecisionAdapter,
@@ -61,6 +62,11 @@ export class IVLabsPlayer {
 
   private videoContainer: HTMLElement;
   private subtitlesElement?: HTMLTrackElement;
+  private protectionTimer?: ReturnType<typeof setTimeout>;
+  private protectionContextMenuHandler?: EventListener;
+  private protectionKeyDownHandler?: EventListener;
+  private refreshingStreamToken = false;
+  private destroyed = false;
 
   constructor(target: string, config: PlayerConfig) {
     const targetElement = document.getElementById(target);
@@ -82,7 +88,10 @@ export class IVLabsPlayer {
 
     this.videoElement = document.createElement('video') as HTMLVideoElementWithControlsList;
     this.videoElement.controls = true;
-    this.videoElement.controlsList = 'nodownload';
+    const protection = config.protection;
+    if (protection?.disableDownloadAttribute) this.videoElement.controlsList = 'nodownload';
+    if (protection?.disablePictureInPicture) this.videoElement.disablePictureInPicture = true;
+    this.configureProtection(protection);
 
     if (config.subtitlesUrl) {
       this.subtitlesElement = document.createElement('track');
@@ -165,9 +174,117 @@ export class IVLabsPlayer {
     this.timelineDebugger?.setCues(cues || []);
     if (!this.config.videoUrl) throw new Error('videoUrl must be provided in the PlayerConfig.');
     this.videoElement.src = this.config.videoUrl;
+    this.scheduleStreamTokenRefresh(this.config.videoUrl, this.config.protection?.expiresAt);
     this.bindEvents();
     this.cueHandler.start();
     this.connectLiveSync();
+  }
+
+  private configureProtection(protection?: PlayerProtectionConfig): void {
+    if (protection?.preventContextMenu) {
+      this.protectionContextMenuHandler = (event: Event) => event.preventDefault();
+      this.videoContainer.addEventListener('contextmenu', this.protectionContextMenuHandler);
+      this.videoElement.addEventListener('contextmenu', this.protectionContextMenuHandler);
+    }
+
+    if (protection?.blockSaveShortcut) {
+      this.protectionKeyDownHandler = (event: Event) => {
+        const keyboardEvent = event as KeyboardEvent;
+        const target = keyboardEvent.target;
+        const isEditableTarget =
+          target instanceof HTMLElement &&
+          (target.isContentEditable || Boolean(target.closest('input, textarea, select')));
+        if (
+          !isEditableTarget &&
+          (keyboardEvent.ctrlKey || keyboardEvent.metaKey) &&
+          !keyboardEvent.altKey &&
+          keyboardEvent.key.toLowerCase() === 's'
+        ) {
+          keyboardEvent.preventDefault();
+        }
+      };
+      this.videoContainer.addEventListener('keydown', this.protectionKeyDownHandler);
+    }
+
+    const watermark = protection?.watermark;
+    if (watermark?.enabled) {
+      const watermarkElement = document.createElement('div');
+      watermarkElement.className = 'ivl-player-watermark';
+      watermarkElement.textContent = watermark.text;
+      watermarkElement.setAttribute('aria-hidden', 'true');
+      const opacity = watermark.opacity ?? 0.15;
+      if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) {
+        throw new RangeError('protection.watermark.opacity must be between 0 and 1.');
+      }
+      watermarkElement.style.opacity = String(opacity);
+      this.videoContainer.appendChild(watermarkElement);
+    }
+  }
+
+  private scheduleStreamTokenRefresh(videoUrl: string, expiresAt?: number | Date): void {
+    const protection = this.config.protection;
+    if (!protection?.onStreamTokenExpiring || expiresAt === undefined) return;
+
+    const expiryTimestamp = expiresAt instanceof Date ? expiresAt.getTime() : expiresAt;
+    const refreshBeforeExpiryMs = protection.refreshBeforeExpiryMs ?? 30_000;
+    if (!Number.isFinite(expiryTimestamp)) {
+      throw new RangeError('protection.expiresAt must be a valid timestamp.');
+    }
+    if (!Number.isFinite(refreshBeforeExpiryMs) || refreshBeforeExpiryMs < 0) {
+      throw new RangeError('protection.refreshBeforeExpiryMs must be a non-negative number.');
+    }
+
+    if (this.protectionTimer !== undefined) clearTimeout(this.protectionTimer);
+    const refreshAt = expiryTimestamp - refreshBeforeExpiryMs;
+    const delay = Math.max(0, Math.min(refreshAt - Date.now(), 2_147_483_647));
+    this.protectionTimer = setTimeout(() => {
+      if (Date.now() < refreshAt) {
+        this.scheduleStreamTokenRefresh(videoUrl, expiresAt);
+        return;
+      }
+      void this.refreshStreamToken(videoUrl, expiryTimestamp);
+    }, delay);
+  }
+
+  private async refreshStreamToken(videoUrl: string, expiresAt: number): Promise<void> {
+    const refresh = this.config.protection?.onStreamTokenExpiring;
+    if (!refresh || this.refreshingStreamToken) return;
+    this.refreshingStreamToken = true;
+
+    try {
+      const result = await refresh({ videoUrl, expiresAt });
+      const signedUrl = typeof result === 'string' ? result : result.signedUrl;
+      if (!signedUrl) throw new Error('Stream token refresh did not return a signed URL.');
+      if (this.destroyed) return;
+
+      this.config.videoUrl = signedUrl;
+      this.segmentManager.refreshMainVideoSource(videoUrl, signedUrl);
+      if (this.mediaSourcesMatch(this.videoElement.src, videoUrl)) {
+        const currentTime = this.videoElement.currentTime;
+        const wasPlaying = !this.videoElement.paused;
+        this.videoElement.addEventListener(
+          'loadedmetadata',
+          () => {
+            this.videoElement.currentTime = currentTime;
+            if (wasPlaying) {
+              this.videoElement.play().catch((error: unknown) => {
+                console.error('Video playback failed after stream token refresh:', error);
+              });
+            }
+          },
+          { once: true },
+        );
+        this.videoElement.src = signedUrl;
+        this.videoElement.load();
+      }
+      if (typeof result !== 'string') {
+        this.scheduleStreamTokenRefresh(signedUrl, result.expiresAt);
+      }
+    } catch (error) {
+      console.error('Stream token refresh failed:', error);
+    } finally {
+      this.refreshingStreamToken = false;
+    }
   }
 
   /**
@@ -663,6 +780,15 @@ export class IVLabsPlayer {
   /** Cleans up the player, removes listeners and resets state. */
   public destroy(): void {
     console.log('IVLabsPlayer destroy() called.');
+    this.destroyed = true;
+    if (this.protectionTimer !== undefined) clearTimeout(this.protectionTimer);
+    if (this.protectionContextMenuHandler) {
+      this.videoContainer.removeEventListener('contextmenu', this.protectionContextMenuHandler);
+      this.videoElement.removeEventListener('contextmenu', this.protectionContextMenuHandler);
+    }
+    if (this.protectionKeyDownHandler) {
+      this.videoContainer.removeEventListener('keydown', this.protectionKeyDownHandler);
+    }
     this.cueHandler.destroy();
     this.interactionManager.destroy();
     this.timelineDebugger?.destroy();

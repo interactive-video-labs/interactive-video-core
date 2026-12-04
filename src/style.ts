@@ -51,6 +51,18 @@ export const FALLBACK_CSS = `
             max-width: 400px;
         }
 
+        .ivl-player-watermark {
+            position: absolute;
+            z-index: 5;
+            right: 12px;
+            bottom: 12px;
+            color: #fff;
+            font: 14px/1.4 Arial, sans-serif;
+            text-shadow: 0 1px 3px #000;
+            pointer-events: none;
+            user-select: none;
+        }
+
         .ivl-interaction-overlay h3 {
             margin-top: 0;
             color: #4CAF50;

@@ -1,7 +1,7 @@
 # @interactive-video-labs/core
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/interactive-video-labs/docs/main/logo.svg" width="200px" alt="Interactive Video Labs Logo" />
+  <img src="https://interactive-video-labs.github.io/assets/logo.svg" width="200px" alt="Interactive Video Labs Logo" />
 </p>
 <p align="center">
   <img src="https://img.shields.io/npm/v/@interactive-video-labs/core" alt="NPM Version" />
@@ -132,6 +132,41 @@ const player = new IVLabsPlayer('player-container', playerConfig);
 player.init();
 // player.play(); // Start playback
 ```
+
+### Player Protection
+
+Optional client-side deterrents and stream-token refresh can be configured through `protection`.
+These measures discourage casual saving but do not prevent screen recording or guarantee that
+media cannot be extracted. Provide the signed URL's expiry timestamp so the player can request a
+replacement before it expires:
+
+```typescript
+const player = new IVLabsPlayer('player-container', {
+  videoUrl: 'https://cdn.example.com/lesson.mp4?token=initial',
+  protection: {
+    preventContextMenu: true,
+    disableDownloadAttribute: true,
+    disablePictureInPicture: true,
+    blockSaveShortcut: true,
+    watermark: {
+      enabled: true,
+      text: 'user_1042 • session_89a',
+      opacity: 0.15,
+    },
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    refreshBeforeExpiryMs: 30_000,
+    onStreamTokenExpiring: async () => {
+      const response = await fetch('/api/ivl/stream-token');
+      const { signedUrl, expiresAt } = await response.json();
+      return { signedUrl, expiresAt };
+    },
+  },
+});
+```
+
+`expiresAt` accepts a Unix timestamp in milliseconds or a `Date`. The refresh callback can return
+a URL string for a one-time refresh, or `{ signedUrl, expiresAt }` to schedule the next refresh.
+Playback position and play/pause state are restored after the new source loads.
 
 ### Decision Tracking and Persistence
 
