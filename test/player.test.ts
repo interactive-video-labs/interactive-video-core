@@ -43,8 +43,12 @@ describe('IVLabsPlayer', () => {
     mockPlayerContainer = {
       appendChild: vi.fn(),
       removeChild: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
       innerHTML: '',
       className: '',
+      style: {},
+      setAttribute: vi.fn(),
     } as unknown as HTMLElement;
 
     mockTargetElement = {
@@ -95,6 +99,7 @@ describe('IVLabsPlayer', () => {
   });
 
   it('should initialize dependencies correctly and register cues', () => {
+    expect(videoElement.controlsList).toBeUndefined();
     expect(StateMachine).toHaveBeenCalledWith('idle');
     expect(InteractionManager).toHaveBeenCalledWith(
       mockPlayerContainer,
@@ -243,6 +248,82 @@ describe('IVLabsPlayer', () => {
   it('should pause the video element', () => {
     player.pause();
     expect(videoElement.pause).toHaveBeenCalledTimes(1);
+  });
+
+  it('should apply configured media deterrents and watermark', () => {
+    config.protection = {
+      disableDownloadAttribute: true,
+      disablePictureInPicture: true,
+      watermark: { enabled: true, text: 'user_1042', opacity: 0.15 },
+    };
+    player = new IVLabsPlayer('test-target', config);
+
+    expect(videoElement.controlsList).toBe('nodownload');
+    expect(videoElement.disablePictureInPicture).toBe(true);
+    expect(mockPlayerContainer.appendChild).toHaveBeenCalledWith(
+      expect.objectContaining({
+        className: 'ivl-player-watermark',
+        textContent: 'user_1042',
+      }),
+    );
+    expect(mockPlayerContainer.style.opacity).toBe('0.15');
+  });
+
+  it('should prevent context menus and the save shortcut when enabled', () => {
+    config.protection = { preventContextMenu: true, blockSaveShortcut: true };
+    player = new IVLabsPlayer('test-target', config);
+
+    const contextMenuHandler = (mockPlayerContainer.addEventListener as vi.Mock).mock.calls.find(
+      ([eventName]) => eventName === 'contextmenu',
+    )[1] as EventListener;
+    const keyDownHandler = (mockPlayerContainer.addEventListener as vi.Mock).mock.calls.find(
+      ([eventName]) => eventName === 'keydown',
+    )[1] as EventListener;
+    const preventDefault = vi.fn();
+
+    contextMenuHandler({ preventDefault } as unknown as Event);
+    keyDownHandler({
+      key: 's',
+      ctrlKey: true,
+      metaKey: false,
+      altKey: false,
+      target: videoElement,
+      preventDefault,
+    } as unknown as KeyboardEvent);
+
+    expect(preventDefault).toHaveBeenCalledTimes(2);
+  });
+
+  it('should refresh an expiring stream without resetting playback position', async () => {
+    vi.useFakeTimers();
+    const onStreamTokenExpiring = vi.fn().mockResolvedValue({
+      signedUrl: 'refreshed-video.mp4',
+      expiresAt: Date.now() + 60_000,
+    });
+    config.protection = {
+      expiresAt: Date.now(),
+      refreshBeforeExpiryMs: 0,
+      onStreamTokenExpiring,
+    };
+    videoElement.currentTime = 12;
+    videoElement.paused = false;
+    player = new IVLabsPlayer('test-target', config);
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    const loadedMetadataCallback = (videoElement.addEventListener as vi.Mock).mock.calls
+      .filter(([eventName]) => eventName === 'loadedmetadata')
+      .pop()?.[1] as EventListener;
+    loadedMetadataCallback();
+
+    expect(onStreamTokenExpiring).toHaveBeenCalledWith({
+      videoUrl: 'main-video.mp4',
+      expiresAt: expect.any(Number),
+    });
+    expect(videoElement.src).toBe('refreshed-video.mp4');
+    expect(videoElement.currentTime).toBe(12);
+    expect(videoElement.play).toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it('should destroy dependencies and track PLAYER_DESTROYED on player destroy', () => {

@@ -20,6 +20,30 @@ export type PlayerConfig = {
   decisionAdapterType?: 'memory' | 'localStorage';
   decisionAdapter?: DecisionAdapter;
   liveSync?: LiveSyncConfig;
+  protection?: PlayerProtectionConfig;
+};
+
+export type StreamTokenRefreshResult = {
+  signedUrl: string;
+  expiresAt: number | Date;
+};
+
+export type PlayerProtectionConfig = {
+  preventContextMenu?: boolean;
+  disableDownloadAttribute?: boolean;
+  disablePictureInPicture?: boolean;
+  blockSaveShortcut?: boolean;
+  watermark?: {
+    enabled: boolean;
+    text: string;
+    opacity?: number;
+  };
+  expiresAt?: number | Date;
+  refreshBeforeExpiryMs?: number;
+  onStreamTokenExpiring?: (context: {
+    videoUrl: string;
+    expiresAt: number;
+  }) => string | StreamTokenRefreshResult | Promise<string | StreamTokenRefreshResult>;
 };
 
 export type PlayerEvent =

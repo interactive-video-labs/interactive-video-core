@@ -80,6 +80,12 @@ export class SegmentManager {
     this.videoElement.load();
   }
 
+  public refreshMainVideoSource(currentUrl: string, refreshedUrl: string): void {
+    if (this._mainVideoSrc && this.sourcesMatch(this._mainVideoSrc, currentUrl)) {
+      this._mainVideoSrc = refreshedUrl;
+    }
+  }
+
   private activateSegment(newSegmentUrl: string, mainVideoTimestamp: number): void {
     const currentSrc = this.videoElement.src;
     if (this.sourcesMatch(currentSrc, newSegmentUrl)) return;
