@@ -1,3 +1,13 @@
+## v0.3.3 2026-12-04
+
+### Changed
+
+- Merge pull request #191 from taj54/main
+
+### Fixed
+
+- update release event type from 'released' to 'published'
+
 ## v0.3.2 2026-12-04
 
 ## v0.3.1 2026-11-24
