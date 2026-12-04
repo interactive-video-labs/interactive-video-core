@@ -2,6 +2,7 @@ name: Tag and Release After Merge
 
 permissions:
   contents: write
+  actions: write
 
 on:
   push:
@@ -94,3 +95,9 @@ jobs:
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Start npm publish workflow
+        if: env.release_type != 'patch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run release.yml --ref main
