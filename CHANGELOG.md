@@ -1,3 +1,14 @@
+## v0.3.4 2026-12-04
+
+### Added
+
+- add npm publish workflow trigger after release
+
+### Changed
+
+- Merge pull request #193 from taj54/main
+- main' into main
+
 ## v0.3.3 2026-12-04
 
 ### Changed
