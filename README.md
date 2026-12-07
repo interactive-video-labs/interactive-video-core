@@ -10,6 +10,21 @@
   <a href="https://github.com/interactive-video-labs/interactive-video-core/actions">
     <img src="https://github.com/interactive-video-labs/interactive-video-core/actions/workflows/release.yml/badge.svg" alt="Build Status" />
   </a>
+  <a href="CODE_OF_CONDUCT.md">
+    <img src="https://img.shields.io/badge/code_of_conduct-enforced-blue.svg" alt="Code of Conduct Enforced" />
+  </a>
+  <a href="SECURITY.md">
+    <img src="https://img.shields.io/badge/security-policy-blue.svg" alt="Security Policy" />
+  </a>
+  <a href="https://github.com/interactive-video-labs/interactive-video-core/stargazers">
+    <img src="https://img.shields.io/github/stars/interactive-video-labs/interactive-video-core?style=social" alt="GitHub Stars" />
+  </a>
+  <a href="https://github.com/interactive-video-labs/interactive-video-core/issues">
+    <img src="https://img.shields.io/github/issues/interactive-video-labs/interactive-video-core" alt="Open Issues" />
+  </a>
+  <a href="https://github.com/interactive-video-labs/interactive-video-core/commits">
+    <img src="https://img.shields.io/github/last-commit/interactive-video-labs/interactive-video-core" alt="Last Commit" />
+  </a>
 </p>
 
 Welcome to `@interactive-video-labs/core` — the framework-agnostic TypeScript module powering interactive video experiences. This engine is designed to be lightweight, extendable, and usable across React, Vue, or plain JavaScript apps.
