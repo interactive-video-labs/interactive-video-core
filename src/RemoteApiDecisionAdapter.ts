@@ -36,7 +36,11 @@ export class RemoteApiDecisionAdapter implements DecisionAdapter {
 
   constructor(options: RemoteApiDecisionAdapterOptions) {
     this.options = options;
-    this.baseUrl = options.baseUrl.replace(/\/+$/, '');
+    let baseUrlEnd = options.baseUrl.length;
+    while (baseUrlEnd > 0 && options.baseUrl[baseUrlEnd - 1] === '/') {
+      baseUrlEnd--;
+    }
+    this.baseUrl = options.baseUrl.slice(0, baseUrlEnd);
     this.requestFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   }
 
