@@ -52,6 +52,18 @@ describe('RemoteApiDecisionAdapter', () => {
     );
   });
 
+  it('removes all trailing slashes from the base URL', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 201 }));
+    const adapter = createAdapter({ baseUrl: 'https://api.example.test/v1////' });
+
+    await adapter.saveDecision(decision);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.test/v1/sessions/lesson%2Fone/decisions',
+      expect.any(Object),
+    );
+  });
+
   it('hydrates decision and playback history from API responses', async () => {
     fetchMock
       .mockResolvedValueOnce(
