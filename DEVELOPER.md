@@ -29,8 +29,10 @@ To set up your development environment, follow these steps:
   │   ├── cueHandler.ts
   │   ├── index.ts
   │   ├── interactionManager.ts
+  │   ├── liveSyncManager.ts
   │   ├── player.ts
   │   ├── stateMachine.ts
+  │   ├── streamProtectionManager.ts
   │   └── types.ts
   ├── examples/           # Basic HTML demo using the built UMD bundle
   │   └── index.html
@@ -47,6 +49,9 @@ To set up your development environment, follow these steps:
   ├── README.md
   └── CONTRIBUTING.md
 ```
+
+`IVLabsPlayer` remains the public entry point and delegates room synchronization to
+`LiveSyncManager` and media deterrents/stream-token refresh to `StreamProtectionManager`.
 
 ## 🛠 Development Commands
 

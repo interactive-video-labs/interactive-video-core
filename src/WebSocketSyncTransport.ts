@@ -3,26 +3,8 @@ import type {
   LiveSyncClientMessage,
   LiveSyncEvent,
   LiveSyncStatusEvent,
+  WebSocketSyncTransportOptions,
 } from './types';
-
-export type WebSocketSyncTransportOptions = {
-  url: string;
-  roomId: string;
-  clientId?: string;
-  protocols?: string | string[];
-  reconnect?: {
-    initialDelayMs?: number;
-    maxDelayMs?: number;
-    multiplier?: number;
-    maxAttempts?: number;
-  };
-  heartbeat?: {
-    intervalMs?: number;
-    timeoutMs?: number;
-  };
-  maxQueuedMessages?: number;
-  webSocketFactory?: (url: string, protocols?: string | string[]) => WebSocket;
-};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object';

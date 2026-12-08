@@ -11,13 +11,9 @@ import type {
   AnalyticsEvent,
   PlayerState,
   HTMLVideoElementWithControlsList,
-  PlayerProtectionConfig,
   Translations,
   AnalyticsPayload,
   DecisionAdapter,
-  LivePlaybackSync,
-  LiveRoomState,
-  LiveSyncAdapter,
   LiveSyncClientMessage,
   LiveSyncEvent,
   LiveSyncStatusEvent,
@@ -27,6 +23,8 @@ import { LocalStorageDecisionAdapter } from './localStorageDecisionAdapter';
 import { FALLBACK_CSS } from './style';
 import { SubtitlesManager } from './subtitlesManager';
 import { TimelineDebugger } from './timelineDebugger';
+import { LiveSyncManager } from './liveSyncManager';
+import { StreamProtectionManager } from './streamProtectionManager';
 
 /**
  * The main class for the Interactive Video Labs Player.
@@ -43,55 +41,40 @@ export class IVLabsPlayer {
   private segmentManager: SegmentManager;
   private i18n: I18n;
   private decisionAdapter: DecisionAdapter;
-  private liveSyncAdapter?: LiveSyncAdapter;
-  private liveSyncRole: 'host' | 'participant';
-  private liveSyncDriftToleranceSeconds: number;
-  private liveSyncConnected = false;
-  private applyingRemoteSegment = false;
-  private suppressNextPlayBroadcast = false;
-  private suppressNextPauseBroadcast = false;
-  private suppressPlayBroadcastTimer?: ReturnType<typeof setTimeout>;
-  private suppressPauseBroadcastTimer?: ReturnType<typeof setTimeout>;
-  private expectedRemoteSeek?: number;
-  private latestLiveState?: LiveRoomState;
-  private liveSyncEventListeners = new Set<(event: LiveSyncEvent) => void>();
-  private liveSyncStatusListeners = new Set<(event: LiveSyncStatusEvent) => void>();
+  private liveSyncManager: LiveSyncManager;
+  private streamProtectionManager: StreamProtectionManager;
   private subtitlesManager?: SubtitlesManager;
   private timelineDebugger?: TimelineDebugger;
   private pauseForInteraction = false;
 
   private videoContainer: HTMLElement;
   private subtitlesElement?: HTMLTrackElement;
-  private protectionTimer?: ReturnType<typeof setTimeout>;
-  private protectionContextMenuHandler?: EventListener;
-  private protectionKeyDownHandler?: EventListener;
-  private refreshingStreamToken = false;
-  private destroyed = false;
 
   constructor(target: string, config: PlayerConfig) {
     const targetElement = document.getElementById(target);
     if (!targetElement) throw new Error(`Target container with ID "${target}" not found.`);
 
     this.config = config;
-    this.liveSyncAdapter = config.liveSync?.adapter;
-    this.liveSyncRole = config.liveSync?.role ?? 'participant';
-    this.liveSyncDriftToleranceSeconds = config.liveSync?.driftToleranceSeconds ?? 0.75;
-    if (
-      !Number.isFinite(this.liveSyncDriftToleranceSeconds) ||
-      this.liveSyncDriftToleranceSeconds < 0
-    ) {
-      throw new RangeError('liveSync.driftToleranceSeconds must be a non-negative number.');
-    }
+    const liveSyncOptions = LiveSyncManager.options(config.liveSync);
 
     this.videoContainer = document.createElement('div');
     this.videoContainer.className = 'ivl-player-container';
 
     this.videoElement = document.createElement('video') as HTMLVideoElementWithControlsList;
     this.videoElement.controls = true;
-    const protection = config.protection;
-    if (protection?.disableDownloadAttribute) this.videoElement.controlsList = 'nodownload';
-    if (protection?.disablePictureInPicture) this.videoElement.disablePictureInPicture = true;
-    this.configureProtection(protection);
+    this.segmentManager = new SegmentManager(this.videoElement);
+    this.streamProtectionManager = new StreamProtectionManager(
+      this.videoContainer,
+      this.videoElement,
+      this.segmentManager,
+      config,
+    );
+    this.liveSyncManager = new LiveSyncManager(
+      this.videoElement,
+      this.segmentManager,
+      config,
+      liveSyncOptions,
+    );
 
     if (config.subtitlesUrl) {
       this.subtitlesElement = document.createElement('track');
@@ -137,7 +120,6 @@ export class IVLabsPlayer {
       this.decisionAdapter,
     );
     this.cueHandler = new CueHandler(this.videoElement);
-    this.segmentManager = new SegmentManager(this.videoElement);
     if (config.debugger) {
       this.timelineDebugger = new TimelineDebugger(
         this.videoElement,
@@ -148,21 +130,7 @@ export class IVLabsPlayer {
     }
     this.segmentManager.onSegmentChange((from, to, mainVideoTimestamp, isPlaying) => {
       this.timelineDebugger?.recordSegment(from, to);
-      if (this.liveSyncRole === 'host' && !this.applyingRemoteSegment) {
-        if (this.mediaSourcesMatch(to, this.config.videoUrl ?? '')) {
-          this.publishPlaybackSync('seek', {
-            videoUrl: to,
-            videoTimestamp: mainVideoTimestamp ?? this.videoElement.currentTime,
-            isPlaying,
-          });
-        } else {
-          this.publishPlaybackSync('segment', {
-            segmentUrl: to,
-            mainVideoTimestamp: mainVideoTimestamp ?? this.videoElement.currentTime,
-            isPlaying,
-          });
-        }
-      }
+      this.liveSyncManager.handleSegmentChange(to, mainVideoTimestamp, isPlaying);
     });
     if (!config.subtitlesUrl) {
       this.start(config.cues);
@@ -174,117 +142,13 @@ export class IVLabsPlayer {
     this.timelineDebugger?.setCues(cues || []);
     if (!this.config.videoUrl) throw new Error('videoUrl must be provided in the PlayerConfig.');
     this.videoElement.src = this.config.videoUrl;
-    this.scheduleStreamTokenRefresh(this.config.videoUrl, this.config.protection?.expiresAt);
+    this.streamProtectionManager.scheduleStreamTokenRefresh(
+      this.config.videoUrl,
+      this.config.protection?.expiresAt,
+    );
     this.bindEvents();
     this.cueHandler.start();
-    this.connectLiveSync();
-  }
-
-  private configureProtection(protection?: PlayerProtectionConfig): void {
-    if (protection?.preventContextMenu) {
-      this.protectionContextMenuHandler = (event: Event) => event.preventDefault();
-      this.videoContainer.addEventListener('contextmenu', this.protectionContextMenuHandler);
-      this.videoElement.addEventListener('contextmenu', this.protectionContextMenuHandler);
-    }
-
-    if (protection?.blockSaveShortcut) {
-      this.protectionKeyDownHandler = (event: Event) => {
-        const keyboardEvent = event as KeyboardEvent;
-        const target = keyboardEvent.target;
-        const isEditableTarget =
-          target instanceof HTMLElement &&
-          (target.isContentEditable || Boolean(target.closest('input, textarea, select')));
-        if (
-          !isEditableTarget &&
-          (keyboardEvent.ctrlKey || keyboardEvent.metaKey) &&
-          !keyboardEvent.altKey &&
-          keyboardEvent.key.toLowerCase() === 's'
-        ) {
-          keyboardEvent.preventDefault();
-        }
-      };
-      this.videoContainer.addEventListener('keydown', this.protectionKeyDownHandler);
-    }
-
-    const watermark = protection?.watermark;
-    if (watermark?.enabled) {
-      const watermarkElement = document.createElement('div');
-      watermarkElement.className = 'ivl-player-watermark';
-      watermarkElement.textContent = watermark.text;
-      watermarkElement.setAttribute('aria-hidden', 'true');
-      const opacity = watermark.opacity ?? 0.15;
-      if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) {
-        throw new RangeError('protection.watermark.opacity must be between 0 and 1.');
-      }
-      watermarkElement.style.opacity = String(opacity);
-      this.videoContainer.appendChild(watermarkElement);
-    }
-  }
-
-  private scheduleStreamTokenRefresh(videoUrl: string, expiresAt?: number | Date): void {
-    const protection = this.config.protection;
-    if (!protection?.onStreamTokenExpiring || expiresAt === undefined) return;
-
-    const expiryTimestamp = expiresAt instanceof Date ? expiresAt.getTime() : expiresAt;
-    const refreshBeforeExpiryMs = protection.refreshBeforeExpiryMs ?? 30_000;
-    if (!Number.isFinite(expiryTimestamp)) {
-      throw new RangeError('protection.expiresAt must be a valid timestamp.');
-    }
-    if (!Number.isFinite(refreshBeforeExpiryMs) || refreshBeforeExpiryMs < 0) {
-      throw new RangeError('protection.refreshBeforeExpiryMs must be a non-negative number.');
-    }
-
-    if (this.protectionTimer !== undefined) clearTimeout(this.protectionTimer);
-    const refreshAt = expiryTimestamp - refreshBeforeExpiryMs;
-    const delay = Math.max(0, Math.min(refreshAt - Date.now(), 2_147_483_647));
-    this.protectionTimer = setTimeout(() => {
-      if (Date.now() < refreshAt) {
-        this.scheduleStreamTokenRefresh(videoUrl, expiresAt);
-        return;
-      }
-      void this.refreshStreamToken(videoUrl, expiryTimestamp);
-    }, delay);
-  }
-
-  private async refreshStreamToken(videoUrl: string, expiresAt: number): Promise<void> {
-    const refresh = this.config.protection?.onStreamTokenExpiring;
-    if (!refresh || this.refreshingStreamToken) return;
-    this.refreshingStreamToken = true;
-
-    try {
-      const result = await refresh({ videoUrl, expiresAt });
-      const signedUrl = typeof result === 'string' ? result : result.signedUrl;
-      if (!signedUrl) throw new Error('Stream token refresh did not return a signed URL.');
-      if (this.destroyed) return;
-
-      this.config.videoUrl = signedUrl;
-      this.segmentManager.refreshMainVideoSource(videoUrl, signedUrl);
-      if (this.mediaSourcesMatch(this.videoElement.src, videoUrl)) {
-        const currentTime = this.videoElement.currentTime;
-        const wasPlaying = !this.videoElement.paused;
-        this.videoElement.addEventListener(
-          'loadedmetadata',
-          () => {
-            this.videoElement.currentTime = currentTime;
-            if (wasPlaying) {
-              this.videoElement.play().catch((error: unknown) => {
-                console.error('Video playback failed after stream token refresh:', error);
-              });
-            }
-          },
-          { once: true },
-        );
-        this.videoElement.src = signedUrl;
-        this.videoElement.load();
-      }
-      if (typeof result !== 'string') {
-        this.scheduleStreamTokenRefresh(signedUrl, result.expiresAt);
-      }
-    } catch (error) {
-      console.error('Stream token refresh failed:', error);
-    } finally {
-      this.refreshingStreamToken = false;
-    }
+    this.liveSyncManager.connect();
   }
 
   /**
@@ -298,14 +162,7 @@ export class IVLabsPlayer {
         cueId: cue.id,
         timestamp: Date.now(),
       });
-      this.publishLiveMessage({
-        type: 'cue:triggered',
-        payload: {
-          cueId: cue.id,
-          videoTimestamp: this.videoElement.currentTime,
-          serverTimestamp: this.getServerTimestamp(),
-        },
-      });
+      this.liveSyncManager.handleCueTriggered(cue.id);
 
       if (cue.payload?.interaction) {
         this.pauseForInteraction = true;
@@ -356,7 +213,7 @@ export class IVLabsPlayer {
       });
     });
     this.interactionManager.onDecisionSubmitted((decision) => {
-      this.publishLiveMessage({ type: 'decision:submitted', payload: { decision } });
+      this.liveSyncManager.handleDecisionSubmitted(decision);
     });
 
     this.videoElement.addEventListener('play', () => {
@@ -366,11 +223,7 @@ export class IVLabsPlayer {
         event: 'VIDEO_STARTED',
         timestamp: Date.now(),
       });
-      if (this.suppressNextPlayBroadcast) {
-        this.clearPlayBroadcastSuppression();
-      } else if (this.liveSyncRole === 'host') {
-        this.publishPlaybackSync('play');
-      }
+      this.liveSyncManager.handlePlaybackEvent('play');
     });
 
     this.videoElement.addEventListener('pause', () => {
@@ -380,21 +233,11 @@ export class IVLabsPlayer {
         event: 'VIDEO_PAUSED',
         timestamp: Date.now(),
       });
-      if (this.suppressNextPauseBroadcast) {
-        this.clearPauseBroadcastSuppression();
-      } else if (this.liveSyncRole === 'host') {
-        this.publishPlaybackSync('pause');
-      }
+      this.liveSyncManager.handlePlaybackEvent('pause');
     });
 
     this.videoElement.addEventListener('seeked', () => {
-      if (this.expectedRemoteSeek !== undefined) {
-        const isRemoteSeek =
-          Math.abs(this.videoElement.currentTime - this.expectedRemoteSeek) < 0.1;
-        this.expectedRemoteSeek = undefined;
-        if (isRemoteSeek) return;
-      }
-      if (this.liveSyncRole === 'host') this.publishPlaybackSync('seek');
+      this.liveSyncManager.handleSeeked();
     });
 
     this.videoElement.addEventListener('ended', () => {
@@ -439,234 +282,6 @@ export class IVLabsPlayer {
     }
   }
 
-  private connectLiveSync(): void {
-    if (!this.liveSyncAdapter || this.liveSyncConnected) return;
-    this.liveSyncConnected = true;
-
-    try {
-      void Promise.resolve(
-        this.liveSyncAdapter.connect(
-          (event) => this.handleLiveSyncEvent(event),
-          (event) => this.notifyLiveSyncStatus(event),
-        ),
-      ).catch((error: unknown) => {
-        this.notifyLiveSyncStatus({
-          status: 'error',
-          error: error instanceof Error ? error : new Error('Live sync connection failed.'),
-        });
-      });
-    } catch (error) {
-      this.notifyLiveSyncStatus({
-        status: 'error',
-        error: error instanceof Error ? error : new Error('Live sync connection failed.'),
-      });
-    }
-  }
-
-  private handleLiveSyncEvent(event: LiveSyncEvent): void {
-    this.liveSyncEventListeners.forEach((listener) => {
-      try {
-        listener(event);
-      } catch (error) {
-        console.error('Live sync event listener failed:', error);
-      }
-    });
-
-    if (event.type === 'room:state') {
-      this.latestLiveState = event.payload;
-      this.applyLiveState(event.payload);
-    } else if (event.type === 'playback:sync' && this.liveSyncRole !== 'host') {
-      const state: LiveRoomState = {
-        ...event.payload,
-        ...(event.payload.action === 'segment' && event.payload.segmentUrl
-          ? { segmentUrl: event.payload.segmentUrl }
-          : {}),
-      };
-      this.latestLiveState = state;
-      this.applyLiveState(state);
-    }
-  }
-
-  private applyLiveState(state: LiveRoomState, force = false): void {
-    let sourceChanged = false;
-    if (state.segmentUrl) {
-      const mainVideoUrl = state.mainVideoUrl ?? this.config.videoUrl ?? this.videoElement.src;
-      sourceChanged = !this.mediaSourcesMatch(this.videoElement.src, state.segmentUrl);
-      this.applyingRemoteSegment = true;
-      try {
-        this.segmentManager.syncSegment(
-          state.segmentUrl,
-          mainVideoUrl,
-          state.mainVideoTimestamp ?? 0,
-        );
-      } finally {
-        this.applyingRemoteSegment = false;
-      }
-    } else if (state.videoUrl) {
-      sourceChanged = !this.mediaSourcesMatch(this.videoElement.src, state.videoUrl);
-      this.applyingRemoteSegment = true;
-      try {
-        this.segmentManager.syncMainVideo(state.videoUrl);
-      } finally {
-        this.applyingRemoteSegment = false;
-      }
-    }
-
-    if (sourceChanged) {
-      if (!this.videoElement.paused) this.suppressPauseBroadcastOnce();
-      this.videoElement.addEventListener(
-        'loadedmetadata',
-        () => {
-          if (this.latestLiveState === state) {
-            if (state.segmentUrl) this.suppressPlayBroadcastOnce();
-            this.applyLivePlaybackPosition(state, true);
-          }
-        },
-        { once: true },
-      );
-      return;
-    }
-    this.applyLivePlaybackPosition(state, force);
-  }
-
-  private applyLivePlaybackPosition(state: LiveRoomState, force: boolean): void {
-    const now = this.getServerTimestamp();
-    const targetTime =
-      state.videoTimestamp +
-      (state.isPlaying ? Math.max(0, now - state.serverTimestamp) / 1000 : 0);
-    const drift = Math.abs(targetTime - this.videoElement.currentTime);
-
-    if (force || drift > this.liveSyncDriftToleranceSeconds) {
-      this.expectedRemoteSeek = targetTime;
-      this.videoElement.currentTime = targetTime;
-    }
-
-    if (state.isPlaying && this.videoElement.paused) {
-      try {
-        this.suppressPlayBroadcastOnce();
-        void Promise.resolve(this.videoElement.play()).catch((error: unknown) => {
-          this.clearPlayBroadcastSuppression();
-          console.error('Live sync playback failed:', error);
-        });
-      } catch (error) {
-        this.clearPlayBroadcastSuppression();
-        console.error('Live sync playback failed:', error);
-      }
-    } else if (!state.isPlaying && !this.videoElement.paused) {
-      this.suppressPauseBroadcastOnce();
-      this.videoElement.pause();
-    }
-  }
-
-  private suppressPlayBroadcastOnce(): void {
-    this.suppressNextPlayBroadcast = true;
-    if (this.suppressPlayBroadcastTimer !== undefined) {
-      clearTimeout(this.suppressPlayBroadcastTimer);
-    }
-    this.suppressPlayBroadcastTimer = setTimeout(() => {
-      this.clearPlayBroadcastSuppression();
-    }, 1_000);
-  }
-
-  private clearPlayBroadcastSuppression(): void {
-    this.suppressNextPlayBroadcast = false;
-    if (this.suppressPlayBroadcastTimer !== undefined) {
-      clearTimeout(this.suppressPlayBroadcastTimer);
-      this.suppressPlayBroadcastTimer = undefined;
-    }
-  }
-
-  private suppressPauseBroadcastOnce(): void {
-    this.suppressNextPauseBroadcast = true;
-    if (this.suppressPauseBroadcastTimer !== undefined) {
-      clearTimeout(this.suppressPauseBroadcastTimer);
-    }
-    this.suppressPauseBroadcastTimer = setTimeout(() => {
-      this.clearPauseBroadcastSuppression();
-    }, 1_000);
-  }
-
-  private clearPauseBroadcastSuppression(): void {
-    this.suppressNextPauseBroadcast = false;
-    if (this.suppressPauseBroadcastTimer !== undefined) {
-      clearTimeout(this.suppressPauseBroadcastTimer);
-      this.suppressPauseBroadcastTimer = undefined;
-    }
-  }
-
-  private mediaSourcesMatch(currentSource: string, targetSource: string): boolean {
-    if (currentSource === targetSource) return true;
-    try {
-      return (
-        new URL(currentSource, document.baseURI).href ===
-        new URL(targetSource, document.baseURI).href
-      );
-    } catch {
-      return false;
-    }
-  }
-
-  private publishPlaybackSync(
-    action: LivePlaybackSync['action'],
-    extra: Pick<
-      LivePlaybackSync,
-      | 'segmentUrl'
-      | 'videoUrl'
-      | 'videoTimestamp'
-      | 'mainVideoUrl'
-      | 'mainVideoTimestamp'
-      | 'isPlaying'
-    > = {},
-  ): void {
-    this.publishLiveMessage({
-      type: 'playback:sync',
-      payload: {
-        action,
-        videoTimestamp: extra.videoTimestamp ?? this.videoElement.currentTime,
-        serverTimestamp: this.getServerTimestamp(),
-        isPlaying: extra.isPlaying ?? !this.videoElement.paused,
-        ...(action === 'segment'
-          ? {
-              mainVideoUrl: this.config.videoUrl,
-              mainVideoTimestamp: extra.mainVideoTimestamp ?? this.videoElement.currentTime,
-            }
-          : {}),
-        ...extra,
-      },
-    });
-  }
-
-  private getServerTimestamp(): number {
-    return this.liveSyncAdapter?.getServerTimestamp?.() ?? Date.now();
-  }
-
-  private publishLiveMessage(message: LiveSyncClientMessage): void {
-    if (!this.liveSyncAdapter) return;
-    try {
-      void Promise.resolve(this.liveSyncAdapter.send(message)).catch((error: unknown) => {
-        console.error(
-          `Failed to publish live sync message "${message.type}":`,
-          error instanceof Error ? error : new Error('Live sync message could not be sent.'),
-        );
-      });
-    } catch (error) {
-      console.error(
-        `Failed to publish live sync message "${message.type}":`,
-        error instanceof Error ? error : new Error('Live sync message could not be sent.'),
-      );
-    }
-  }
-
-  private notifyLiveSyncStatus(event: LiveSyncStatusEvent): void {
-    this.liveSyncStatusListeners.forEach((listener) => {
-      try {
-        listener(event);
-      } catch (error) {
-        console.error('Live sync status listener failed:', error);
-      }
-    });
-  }
-
   /** Loads cue points into the player. */
   public loadCues(cues: CuePoint[]): void {
     this.cueHandler.loadCues(cues);
@@ -695,31 +310,22 @@ export class IVLabsPlayer {
 
   /** Applies the latest room snapshot immediately, regardless of the drift threshold. */
   public syncToLive(): void {
-    if (this.latestLiveState) this.applyLiveState(this.latestLiveState, true);
+    this.liveSyncManager.syncToLive();
   }
 
   /** Subscribes to normalized live room events such as poll tallies and presence updates. */
   public onLiveSyncEvent(listener: (event: LiveSyncEvent) => void): () => void {
-    this.liveSyncEventListeners.add(listener);
-    return () => this.liveSyncEventListeners.delete(listener);
+    return this.liveSyncManager.onEvent(listener);
   }
 
   /** Subscribes to live transport lifecycle updates. */
   public onLiveSyncStatus(listener: (event: LiveSyncStatusEvent) => void): () => void {
-    this.liveSyncStatusListeners.add(listener);
-    return () => this.liveSyncStatusListeners.delete(listener);
+    return this.liveSyncManager.onStatus(listener);
   }
 
   /** Publishes an optional application-level live event, such as a reaction or presence update. */
   public sendLiveSyncMessage(message: LiveSyncClientMessage): Promise<void> {
-    if (!this.liveSyncAdapter) {
-      return Promise.reject(new Error('Live sync is not configured for this player.'));
-    }
-    try {
-      return Promise.resolve(this.liveSyncAdapter.send(message));
-    } catch (error) {
-      return Promise.reject(error);
-    }
+    return this.liveSyncManager.sendMessage(message);
   }
 
   /**
@@ -780,32 +386,12 @@ export class IVLabsPlayer {
   /** Cleans up the player, removes listeners and resets state. */
   public destroy(): void {
     console.log('IVLabsPlayer destroy() called.');
-    this.destroyed = true;
-    if (this.protectionTimer !== undefined) clearTimeout(this.protectionTimer);
-    if (this.protectionContextMenuHandler) {
-      this.videoContainer.removeEventListener('contextmenu', this.protectionContextMenuHandler);
-      this.videoElement.removeEventListener('contextmenu', this.protectionContextMenuHandler);
-    }
-    if (this.protectionKeyDownHandler) {
-      this.videoContainer.removeEventListener('keydown', this.protectionKeyDownHandler);
-    }
+    this.streamProtectionManager.destroy();
     this.cueHandler.destroy();
     this.interactionManager.destroy();
     this.timelineDebugger?.destroy();
     this.segmentManager.destroy();
-    this.clearPlayBroadcastSuppression();
-    this.clearPauseBroadcastSuppression();
-    if (this.liveSyncAdapter) {
-      try {
-        void Promise.resolve(this.liveSyncAdapter.disconnect()).catch((error: unknown) => {
-          console.error('Failed to disconnect live sync:', error);
-        });
-      } catch (error) {
-        console.error('Failed to disconnect live sync:', error);
-      }
-    }
-    this.liveSyncEventListeners.clear();
-    this.liveSyncStatusListeners.clear();
+    this.liveSyncManager.destroy();
     this.analytics.track('onSessionEnd', {
       event: 'onSessionEnd',
       timestamp: Date.now(),

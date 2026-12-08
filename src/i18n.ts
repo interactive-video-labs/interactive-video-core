@@ -1,12 +1,14 @@
 import { Translations } from './types';
 
+const DEFAULT_LOCALE = 'en';
+
 /**
  * The I18n class handles internationalization for the player.
  * It allows loading translations for different locales and provides methods to translate keys.
  */
 export class I18n {
   private translations: Record<string, Translations> = {};
-  private locale: string = 'en';
+  private locale = DEFAULT_LOCALE;
 
   /**
    * Loads translations for a specific locale.
@@ -32,7 +34,8 @@ export class I18n {
    * @returns The translated string or the original key if not found.
    */
   public translate(key: string, options?: Record<string, string>): string {
-    const translation = this.getTranslation(key, this.locale) || this.getTranslation(key, 'en');
+    const translation =
+      this.getTranslation(key, this.locale) || this.getTranslation(key, DEFAULT_LOCALE);
 
     if (!translation) {
       return key;
@@ -77,8 +80,9 @@ export class I18n {
       return text;
     }
 
-    return Object.entries(options).reduce((acc, [key, value]) => {
-      return acc.replace(`{{${key}}}`, value);
-    }, text);
+    return Object.entries(options).reduce(
+      (result, [key, value]) => result.split(`{{${key}}}`).join(value),
+      text,
+    );
   }
 }

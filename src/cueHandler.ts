@@ -27,7 +27,7 @@ export class CueHandler {
    * @param cues - An array of Cue objects to register.
    */
   public registerCues(cues: Cue[]) {
-    this.cues = cues.sort((a, b) => a.time - b.time);
+    this.cues = [...cues].sort((a, b) => a.time - b.time);
     this.triggered.clear();
   }
 
@@ -77,6 +77,9 @@ export class CueHandler {
    * Destroys the CueHandler instance.
    */
   public destroy() {
+    this.stop();
+    this.cues = [];
+    this.callback = undefined;
     this.triggered.clear();
   }
 }

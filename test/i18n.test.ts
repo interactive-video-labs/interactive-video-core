@@ -31,8 +31,10 @@ describe('I18n', () => {
 
   it('should replace placeholders in the translation', () => {
     const i18n = new I18n();
-    i18n.load('en', { welcome: 'Welcome, {{name}}!' });
+    i18n.load('en', { welcome: 'Welcome, {{name}}! Hello again, {{name}}.' });
     i18n.setLocale('en');
-    expect(i18n.translate('welcome', { name: 'John' })).toBe('Welcome, John!');
+    expect(i18n.translate('welcome', { name: 'John' })).toBe(
+      'Welcome, John! Hello again, John.',
+    );
   });
 });

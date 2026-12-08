@@ -29,6 +29,7 @@ describe('CueHandler', () => {
     ];
     cueHandler.registerCues(cues);
 
+    expect(cues.map((cue) => cue.id)).toEqual(['cue2', 'cue1', 'cue3']);
     // @ts-ignore - Accessing private property for testing
     expect(cueHandler.cues).toEqual([
       { id: 'cue3', time: 2 },
@@ -114,6 +115,10 @@ describe('CueHandler', () => {
     cueHandler.destroy();
     // @ts-ignore
     expect(cueHandler.triggered.size).toBe(0);
+    expect(videoElement.removeEventListener).toHaveBeenCalledWith(
+      'timeupdate',
+      expect.any(Function),
+    );
   });
 
   it('should call loadCues correctly', () => {

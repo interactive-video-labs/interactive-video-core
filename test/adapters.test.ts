@@ -126,6 +126,15 @@ describe('LocalStorageDecisionAdapter', () => {
     expect(history).toEqual([]);
   });
 
+  it('should reject stored history that is not an array', async () => {
+    vi.spyOn(localStorage, 'getItem').mockReturnValueOnce('{"decisions":[]}');
+
+    await expect(adapter.getDecisionHistory()).rejects.toMatchObject({
+      message: 'Decision retrieval failed',
+      cause: expect.objectContaining({ message: 'Stored decision history must be an array.' }),
+    });
+  });
+
   it('should preserve the storage error when saving fails', async () => {
     const error = new Error('storage unavailable');
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
