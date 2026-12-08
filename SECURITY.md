@@ -7,11 +7,11 @@ Security fixes are provided for the latest published release of
 may receive fixes when maintainers determine that an issue is severe or
 otherwise appropriate for backporting.
 
-| Version | Supported |
-| :------ | :-------- |
-| Latest published npm release | Yes |
-| `main` branch | Yes |
-| Older releases | No, except by maintainer discretion |
+| Version                      | Supported                           |
+| :--------------------------- | :---------------------------------- |
+| Latest published npm release | Yes                                 |
+| `main` branch                | Yes                                 |
+| Older releases               | No, except by maintainer discretion |
 
 ## Reporting a Vulnerability
 
