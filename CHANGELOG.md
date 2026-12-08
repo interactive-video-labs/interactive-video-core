@@ -1,3 +1,40 @@
+## v0.3.5 2026-12-08
+
+### Added
+
+- trim trailing slashes from base URL in RemoteApiDecisionAdapter
+- add badges for code of conduct, security policy, GitHub stars, open issues, and last commit in README
+- add security policy documentation
+
+### Changed
+
+- Merge pull request #205 from taj54/main
+- Add LiveSyncManager and StreamProtectionManager for enhanced live video synchronization and protection
+- move type definition to liveSync.ts and clean up imports
+- Implement code changes to enhance functionality and improve performance
+- Validate stored decision history shape
+- Share the local storage key across instances
+- Keep decision storage collection stable
+- Allow analytics hooks to unsubscribe
+- Replace repeated translation placeholders
+- Centralize the default locale
+- Release cue handler resources on destroy
+- Avoid mutating registered cue arrays
+- Use a map for analytics hooks
+- Merge pull request #204 from taj54/main
+- add security section to README with vulnerability reporting instructions
+- Merge pull request #202 from taj54/main
+- update pnpm workspace configuration by removing minimum release age exclusions and adding an override for html-encoding-sniffer
+- Merge pull request #201 from taj54/main
+- remove renovate configuration file
+- Merge pull request #200 from taj54/main
+- main' into main
+- Merge pull request #199 from interactive-video-labs/alert-autofix-1
+- Workflow does not contain permissions
+- Update Dependabot configuration for npm and GitHub Actions
+- Merge pull request #196 from taj54/main
+- Merge pull request #195 from taj54/main
+
 ## v0.3.4 2026-12-04
 
 ### Added
