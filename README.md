@@ -144,8 +144,7 @@ const playerConfig = {
 // Assuming you have a div with id="player-container" in your HTML
 const player = new IVLabsPlayer('player-container', playerConfig);
 
-player.init();
-// player.play(); // Start playback
+// The player is initialized by its constructor. Call player.play() to start playback.
 ```
 
 ### Player Protection
@@ -203,7 +202,6 @@ const playerConfig = {
 };
 
 const player = new IVLabsPlayer('player-container', playerConfig);
-player.init();
 
 // To retrieve decision history:
 async function getHistory() {
@@ -401,7 +399,7 @@ Use the overlay toggle to view current time, upcoming cues, color-coded cue/inte
 
 ```
 /examples/
-  └── index.html      # A raw HTML demo using the built UMD bundle
+  └── index.html      # A raw HTML demo importing the built ESM bundle
 ```
 
 This example helps test core functionality without frameworks like React/Vue.
