@@ -77,3 +77,22 @@ export type LiveSyncConfig = {
   role?: LiveSyncRole;
   driftToleranceSeconds?: number;
 };
+
+export type WebSocketSyncTransportOptions = {
+  url: string;
+  roomId: string;
+  clientId?: string;
+  protocols?: string | string[];
+  reconnect?: {
+    initialDelayMs?: number;
+    maxDelayMs?: number;
+    multiplier?: number;
+    maxAttempts?: number;
+  };
+  heartbeat?: {
+    intervalMs?: number;
+    timeoutMs?: number;
+  };
+  maxQueuedMessages?: number;
+  webSocketFactory?: (url: string, protocols?: string | string[]) => WebSocket;
+};
