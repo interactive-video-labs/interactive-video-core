@@ -327,7 +327,16 @@ describe('IVLabsPlayer', () => {
   });
 
   it('should destroy dependencies and track PLAYER_DESTROYED on player destroy', () => {
+    const registeredVideoListeners = (videoElement.addEventListener as vi.Mock).mock.calls.filter(
+      ([eventName]) => ['play', 'pause', 'seeked', 'ended', 'error'].includes(eventName),
+    );
+
     player.destroy();
+
+    const removedVideoListeners = (videoElement.removeEventListener as vi.Mock).mock.calls;
+    for (const [eventName, listener] of registeredVideoListeners) {
+      expect(removedVideoListeners).toContainEqual([eventName, listener]);
+    }
     expect(mockCueHandlerInstance.destroy).toHaveBeenCalledTimes(1);
     expect(mockInteractionManagerInstance.destroy).toHaveBeenCalledTimes(1);
     expect(mockAnalyticsInstance.track).toHaveBeenCalledWith('onSessionEnd', expect.any(Object));

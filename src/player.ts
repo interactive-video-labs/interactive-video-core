@@ -49,6 +49,7 @@ export class IVLabsPlayer {
 
   private videoContainer: HTMLElement;
   private subtitlesElement?: HTMLTrackElement;
+  private videoEventListeners: Array<{ event: string; listener: EventListener }> = [];
 
   constructor(target: string, config: PlayerConfig) {
     const targetElement = document.getElementById(target);
@@ -216,7 +217,7 @@ export class IVLabsPlayer {
       this.liveSyncManager.handleDecisionSubmitted(decision);
     });
 
-    this.videoElement.addEventListener('play', () => {
+    this.addVideoEventListener('play', () => {
       this.transitionState('playing');
       this.timelineDebugger?.recordPlaybackEvent('play');
       this.analytics.track('VIDEO_STARTED', {
@@ -226,7 +227,7 @@ export class IVLabsPlayer {
       this.liveSyncManager.handlePlaybackEvent('play');
     });
 
-    this.videoElement.addEventListener('pause', () => {
+    this.addVideoEventListener('pause', () => {
       if (!this.pauseForInteraction) this.transitionState('idle');
       this.timelineDebugger?.recordPlaybackEvent('pause');
       this.analytics.track('VIDEO_PAUSED', {
@@ -236,11 +237,11 @@ export class IVLabsPlayer {
       this.liveSyncManager.handlePlaybackEvent('pause');
     });
 
-    this.videoElement.addEventListener('seeked', () => {
+    this.addVideoEventListener('seeked', () => {
       this.liveSyncManager.handleSeeked();
     });
 
-    this.videoElement.addEventListener('ended', () => {
+    this.addVideoEventListener('ended', () => {
       this.transitionState('ended');
       this.timelineDebugger?.recordPlaybackEvent('ended');
       this.analytics.track('VIDEO_ENDED', {
@@ -249,10 +250,15 @@ export class IVLabsPlayer {
       });
     });
 
-    this.videoElement.addEventListener('error', () => {
+    this.addVideoEventListener('error', () => {
       this.transitionState('error');
       this.timelineDebugger?.recordPlaybackEvent('error');
     });
+  }
+
+  private addVideoEventListener(event: string, listener: EventListener): void {
+    this.videoEventListeners.push({ event, listener });
+    this.videoElement.addEventListener(event, listener);
   }
 
   private configureStateTransitions(): void {
@@ -392,6 +398,10 @@ export class IVLabsPlayer {
     this.timelineDebugger?.destroy();
     this.segmentManager.destroy();
     this.liveSyncManager.destroy();
+    for (const { event, listener } of this.videoEventListeners) {
+      this.videoElement.removeEventListener(event, listener);
+    }
+    this.videoEventListeners = [];
     this.analytics.track('onSessionEnd', {
       event: 'onSessionEnd',
       timestamp: Date.now(),

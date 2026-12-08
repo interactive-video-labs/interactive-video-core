@@ -124,7 +124,22 @@ describe('SegmentManager', () => {
     });
   });
 
-  it('should have a destroy method that does not throw', () => {
-    expect(() => segmentManager.destroy()).not.toThrow();
+  it('should remove its media listeners when destroyed', () => {
+    segmentManager.playSegment('segment1.mp4');
+
+    const endedListener = (videoElement.addEventListener as vi.Mock).mock.calls.find(
+      ([eventName]) => eventName === 'ended',
+    )?.[1];
+    const loadedMetadataListener = (videoElement.addEventListener as vi.Mock).mock.calls.find(
+      ([eventName]) => eventName === 'loadedmetadata',
+    )?.[1];
+
+    segmentManager.destroy();
+
+    expect(videoElement.removeEventListener).toHaveBeenCalledWith('ended', endedListener);
+    expect(videoElement.removeEventListener).toHaveBeenCalledWith(
+      'loadedmetadata',
+      loadedMetadataListener,
+    );
   });
 });
