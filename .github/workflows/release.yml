@@ -35,19 +35,22 @@ jobs:
       - name: Build package
         run: pnpm build
 
-      - name: Publish to npm
-        run: pnpm publish --access public --no-git-checks --provenance
-
-      - name: Link package to npm registry
+      - name: Publish to npm and record artifact metadata
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           PACKAGE_NAME=$(node -p "require('./package.json').name")
           PACKAGE_VERSION=$(node -p "require('./package.json').version")
 
-          PACK_JSON=$(npm pack --json --pack-destination "$RUNNER_TEMP")
-          TARBALL_PATH="$RUNNER_TEMP/$(echo "$PACK_JSON" | jq -r '.[0].filename')"
+          RAW_PACK=$(npm pack --json --pack-destination "$RUNNER_TEMP")
+          PACK_JSON=$(printf '%s\n' "$RAW_PACK" | awk '/^\[/{flag=1} flag')
+          FILENAME=$(printf '%s\n' "$PACK_JSON" | jq -r '.[0].filename')
+          TARBALL_PATH="$RUNNER_TEMP/$FILENAME"
+
+          test -f "$TARBALL_PATH"
           DIGEST="sha256:$(sha256sum "$TARBALL_PATH" | cut -d ' ' -f1)"
+
+          pnpm publish --access public --no-git-checks --provenance
 
           ARTIFACT_URL=""
           for attempt in 1 2 3 4 5; do
