@@ -8,7 +8,7 @@ export type { AnalyticsCallback as AnalyticsHook } from './types';
  * for the registration of custom hooks to process analytics data.
  */
 export class Analytics {
-  private hooks: { [key: string]: AnalyticsCallback[] } = {};
+  private hooks = new Map<AnalyticsEvent, AnalyticsCallback[]>();
 
   /**
    * Initializes the Analytics instance.
@@ -27,10 +27,9 @@ export class Analytics {
    * @param hook - The function to be called when the event is tracked.
    */
   on(event: AnalyticsEvent, hook: AnalyticsCallback) {
-    if (!this.hooks[event]) {
-      this.hooks[event] = [];
-    }
-    this.hooks[event].push(hook);
+    const hooks = this.hooks.get(event) ?? [];
+    hooks.push(hook);
+    this.hooks.set(event, hooks);
   }
 
   /**
@@ -39,15 +38,13 @@ export class Analytics {
    * @param payload - Optional data associated with the event.
    */
   track(event: AnalyticsEvent, payload?: AnalyticsPayload) {
-    if (this.hooks[event]) {
-      this.hooks[event].forEach((hook) => hook(event, payload));
-    }
+    this.hooks.get(event)?.forEach((hook) => hook(event, payload));
   }
 
   /**
    * Resets the analytics hooks.
    */
   reset() {
-    this.hooks = {};
+    this.hooks.clear();
   }
 }
