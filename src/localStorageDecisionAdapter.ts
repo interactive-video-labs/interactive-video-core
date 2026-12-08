@@ -28,8 +28,14 @@ export class LocalStorageDecisionAdapter implements DecisionAdapter {
    */
   async getDecisionHistory(): Promise<Decision[]> {
     try {
-      const history = localStorage.getItem(LocalStorageDecisionAdapter.STORAGE_KEY);
-      return history ? JSON.parse(history) : [];
+      const storedHistory = localStorage.getItem(LocalStorageDecisionAdapter.STORAGE_KEY);
+      if (!storedHistory) return [];
+
+      const history: unknown = JSON.parse(storedHistory);
+      if (!Array.isArray(history)) {
+        throw new TypeError('Stored decision history must be an array.');
+      }
+      return history as Decision[];
     } catch (error) {
       console.error('Failed to get decision history from localStorage:', error);
       throw new Error('Decision retrieval failed', { cause: error });
