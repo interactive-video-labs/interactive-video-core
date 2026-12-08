@@ -23,26 +23,6 @@ export class InteractionManager {
   private i18n: I18n;
   private decisionAdapter: DecisionAdapter;
 
-  private interactionRenderers = {
-    choice: this.renderChoiceInteraction.bind(this) as (
-      payload: ChoiceInteraction,
-      cue: Cue,
-    ) => void,
-    text: this.renderTextInteraction.bind(this) as (payload: TextInteraction, cue: Cue) => void,
-    rating: this.renderRatingInteraction.bind(this) as (
-      payload: RatingInteraction,
-      cue: Cue,
-    ) => void,
-    'choice-video-segment-change': this.renderChoiceVideoSegmentChangeInteraction.bind(this) as (
-      payload: ChoiceVideoSegmentChangeInteraction,
-      cue: Cue,
-    ) => void,
-    default: this.renderDefaultInteraction.bind(this) as (
-      payload: InteractionPayload,
-      cue: Cue,
-    ) => void,
-  };
-
   constructor(container: HTMLElement, i18n: I18n, decisionAdapter: DecisionAdapter) {
     this.container = container;
     this.i18n = i18n;
@@ -95,9 +75,22 @@ export class InteractionManager {
       this.interactionDiv.appendChild(desc);
     }
 
-    const renderer = this.interactionRenderers[payload.type] || this.interactionRenderers.default;
-    //eslint-disable-next-line @typescript-eslint/no-explicit-any
-    renderer(payload as any, cue);
+    switch (payload.type) {
+      case 'choice':
+        this.renderChoiceInteraction(payload, cue);
+        break;
+      case 'text':
+        this.renderTextInteraction(payload, cue);
+        break;
+      case 'rating':
+        this.renderRatingInteraction(payload, cue);
+        break;
+      case 'choice-video-segment-change':
+        this.renderChoiceVideoSegmentChangeInteraction(payload, cue);
+        break;
+      default:
+        this.renderDefaultInteraction(payload, cue);
+    }
 
     this.container.appendChild(this.interactionDiv);
   }
@@ -117,18 +110,11 @@ export class InteractionManager {
       button.className = 'ivl-rating-button';
       button.dataset.response = String(i);
       button.textContent = `${i} ★`;
+      this.addButtonResponseHandler(button, cue, () => button.dataset.response);
       ratingContainer.appendChild(button);
     }
 
     this.interactionDiv.appendChild(ratingContainer);
-
-    ratingContainer.addEventListener('click', (event) => {
-      const target = event.target as HTMLButtonElement;
-      if (target.matches('.ivl-rating-button')) {
-        this.handleUserResponse(target.dataset.response, cue);
-        this.clearInteractions();
-      }
-    });
   }
 
   private renderChoiceInteraction(payload: ChoiceInteraction, cue: Cue) {
@@ -146,18 +132,11 @@ export class InteractionManager {
       button.className = 'ivl-choice-button';
       button.dataset.response = option;
       button.textContent = this.i18n.translate(option);
+      this.addButtonResponseHandler(button, cue, () => button.dataset.response);
       buttonContainer.appendChild(button);
     });
 
     this.interactionDiv.appendChild(buttonContainer);
-
-    buttonContainer.addEventListener('click', (event) => {
-      const target = event.target as HTMLButtonElement;
-      if (target.matches('.ivl-choice-button')) {
-        this.handleUserResponse(target.dataset.response, cue);
-        this.clearInteractions();
-      }
-    });
   }
 
   private renderChoiceVideoSegmentChangeInteraction(
@@ -178,18 +157,11 @@ export class InteractionManager {
       button.className = 'ivl-choice-button';
       button.dataset.response = option.video;
       button.textContent = this.i18n.translate(option.level);
+      this.addButtonResponseHandler(button, cue, () => button.dataset.response);
       buttonContainer.appendChild(button);
     });
 
     this.interactionDiv.appendChild(buttonContainer);
-
-    buttonContainer.addEventListener('click', (event) => {
-      const target = event.target as HTMLButtonElement;
-      if (target.matches('.ivl-choice-button')) {
-        this.handleUserResponse(target.dataset.response, cue);
-        this.clearInteractions();
-      }
-    });
   }
 
   private renderTextInteraction(payload: TextInteraction, cue: Cue) {
@@ -207,11 +179,7 @@ export class InteractionManager {
     const button = document.createElement('button');
     button.textContent = this.i18n.translate('Submit');
     this.interactionDiv.appendChild(button);
-
-    button.addEventListener('click', () => {
-      this.handleUserResponse(input.value, cue);
-      this.clearInteractions();
-    });
+    this.addButtonResponseHandler(button, cue, () => input.value);
   }
 
   private renderDefaultInteraction(payload: InteractionPayload, cue: Cue) {
@@ -224,9 +192,19 @@ export class InteractionManager {
     const button = document.createElement('button');
     button.textContent = this.i18n.translate('Respond');
     this.interactionDiv.appendChild(button);
+    this.addButtonResponseHandler(button, cue, () => 'User responded!');
+  }
 
+  private addButtonResponseHandler(
+    button: HTMLButtonElement,
+    cue: Cue,
+    getResponse: () => string | undefined,
+  ): void {
     button.addEventListener('click', () => {
-      this.handleUserResponse('User responded!', cue);
+      const response = getResponse();
+      if (response === undefined) return;
+
+      this.handleUserResponse(response, cue);
       this.clearInteractions();
     });
   }
@@ -235,8 +213,8 @@ export class InteractionManager {
     this.interactionDiv?.remove();
     this.interactionDiv = null;
   }
-  //eslint-disable-next-line @typescript-eslint/no-explicit-any
-  public handleUserResponse(response: any, cue: Cue) {
+
+  public handleUserResponse(response: string, cue: Cue) {
     const payload = cue.payload?.interaction;
 
     if (!this.onResponseCallback) return;
@@ -259,10 +237,9 @@ export class InteractionManager {
 
     if (payload?.type === 'choice-video-segment-change') {
       this.onResponseCallback({ nextSegment: response }, cue);
-    } else if (payload && typeof payload.response === 'object' && payload.response[response]) {
-      this.onResponseCallback(payload.response[response], cue);
     } else {
-      this.onResponseCallback(response, cue);
+      const mappedResponse = payload?.response?.[response];
+      this.onResponseCallback(mappedResponse || response, cue);
     }
   }
 
