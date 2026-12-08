@@ -420,6 +420,12 @@ We welcome contributions! Please see our [CONTRIBUTING](CONTRIBUTING.md) for gui
 
 ---
 
+## Security
+
+To report a security vulnerability, please follow our [Security Policy](SECURITY.md).
+
+---
+
 ## 📄 License
 
 This project is licensed under the [MIT License](LICENSE).
