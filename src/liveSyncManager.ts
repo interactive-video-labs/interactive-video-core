@@ -11,6 +11,7 @@ import type {
   HTMLVideoElementWithControlsList,
 } from './types';
 import type { SegmentManager } from './segmentManager';
+import { mediaSourcesMatch } from './mediaSource';
 
 type LiveSyncOptions = {
   adapter?: LiveSyncAdapter;
@@ -90,7 +91,7 @@ export class LiveSyncManager {
 
   public handleSegmentChange(to: string, mainVideoTimestamp?: number, isPlaying?: boolean): void {
     if (!this.isHost || this.applyingRemoteSegment) return;
-    if (this.mediaSourcesMatch(to, this.config.videoUrl ?? '')) {
+    if (mediaSourcesMatch(to, this.config.videoUrl ?? '')) {
       this.publishPlaybackSync('seek', {
         videoUrl: to,
         videoTimestamp: mainVideoTimestamp ?? this.videoElement.currentTime,
@@ -209,7 +210,7 @@ export class LiveSyncManager {
     let sourceChanged = false;
     if (state.segmentUrl) {
       const mainVideoUrl = state.mainVideoUrl ?? this.config.videoUrl ?? this.videoElement.src;
-      sourceChanged = !this.mediaSourcesMatch(this.videoElement.src, state.segmentUrl);
+      sourceChanged = !mediaSourcesMatch(this.videoElement.src, state.segmentUrl);
       this.applyingRemoteSegment = true;
       try {
         this.segmentManager.syncSegment(
@@ -221,7 +222,7 @@ export class LiveSyncManager {
         this.applyingRemoteSegment = false;
       }
     } else if (state.videoUrl) {
-      sourceChanged = !this.mediaSourcesMatch(this.videoElement.src, state.videoUrl);
+      sourceChanged = !mediaSourcesMatch(this.videoElement.src, state.videoUrl);
       this.applyingRemoteSegment = true;
       try {
         this.segmentManager.syncMainVideo(state.videoUrl);
@@ -309,18 +310,6 @@ export class LiveSyncManager {
     if (this.suppressPauseBroadcastTimer !== undefined) {
       clearTimeout(this.suppressPauseBroadcastTimer);
       this.suppressPauseBroadcastTimer = undefined;
-    }
-  }
-
-  private mediaSourcesMatch(currentSource: string, targetSource: string): boolean {
-    if (currentSource === targetSource) return true;
-    try {
-      return (
-        new URL(currentSource, document.baseURI).href ===
-        new URL(targetSource, document.baseURI).href
-      );
-    } catch {
-      return false;
     }
   }
 
