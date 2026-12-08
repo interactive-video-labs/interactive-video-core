@@ -26,10 +26,19 @@ export class Analytics {
    * @param event - The event to listen for.
    * @param hook - The function to be called when the event is tracked.
    */
-  on(event: AnalyticsEvent, hook: AnalyticsCallback) {
+  on(event: AnalyticsEvent, hook: AnalyticsCallback): () => void {
     const hooks = this.hooks.get(event) ?? [];
     hooks.push(hook);
     this.hooks.set(event, hooks);
+
+    return () => {
+      const currentHooks = this.hooks.get(event);
+      if (!currentHooks) return;
+
+      const hookIndex = currentHooks.indexOf(hook);
+      if (hookIndex !== -1) currentHooks.splice(hookIndex, 1);
+      if (currentHooks.length === 0) this.hooks.delete(event);
+    };
   }
 
   /**

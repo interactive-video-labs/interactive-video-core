@@ -23,4 +23,18 @@ describe('Analytics', () => {
 
     expect(mockHook).not.toHaveBeenCalled();
   });
+
+  it('should unsubscribe a hook without affecting other listeners', () => {
+    const analytics = new Analytics();
+    const removedHook = vi.fn();
+    const retainedHook = vi.fn();
+
+    const unsubscribe = analytics.on('TEST_EVENT', removedHook);
+    analytics.on('TEST_EVENT', retainedHook);
+    unsubscribe();
+    analytics.track('TEST_EVENT');
+
+    expect(removedHook).not.toHaveBeenCalled();
+    expect(retainedHook).toHaveBeenCalledOnce();
+  });
 });
