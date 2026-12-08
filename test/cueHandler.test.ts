@@ -29,6 +29,7 @@ describe('CueHandler', () => {
     ];
     cueHandler.registerCues(cues);
 
+    expect(cues.map((cue) => cue.id)).toEqual(['cue2', 'cue1', 'cue3']);
     // @ts-ignore - Accessing private property for testing
     expect(cueHandler.cues).toEqual([
       { id: 'cue3', time: 2 },
