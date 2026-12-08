@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { InMemoryDecisionAdapter } from '../src/InMemoryDecisionAdapter';
-import { LocalStorageDecisionAdapter } from '../src/localStorageDecisionAdapter';
+import { InMemoryDecisionAdapter } from '../src/adapters/InMemoryDecisionAdapter';
+import { LocalStorageDecisionAdapter } from '../src/adapters/localStorageDecisionAdapter';
 import { Decision } from '../src/types';
 
 describe('InMemoryDecisionAdapter', () => {

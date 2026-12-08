@@ -26,22 +26,19 @@ To set up your development environment, follow these steps:
 /core
   ├── src/                # Core TypeScript source code
   │   ├── analytics.ts
-  │   ├── cueHandler.ts
   │   ├── index.ts
-  │   ├── interactionManager.ts
-  │   ├── liveSyncManager.ts
   │   ├── player.ts
   │   ├── stateMachine.ts
-  │   ├── streamProtectionManager.ts
-  │   └── types.ts
-  ├── examples/           # Basic HTML demo using the built UMD bundle
+  │   ├── adapters/
+  │   ├── diagnostics/
+  │   ├── interactions/
+  │   ├── liveSync/
+  │   ├── media/
+  │   └── types/
+  ├── examples/           # Basic HTML demo importing the built ESM bundle
   │   └── index.html
   ├── test/               # Unit tests written with Vitest
-  │   ├── analytics.test.ts
-  │   ├── cueHandler.test.ts
-  │   ├── interactionManager.test.ts
-  │   ├── player.test.ts
-  │   └── stateMachine.test.ts
+  │   └── *.test.ts
   ├── package.json        # Project metadata and scripts
   ├── tsconfig.json       # TypeScript configuration
   ├── .gitignore
@@ -79,7 +76,8 @@ Here are the essential commands for development:
   pnpm build
   ```
 
-  This command compiles the TypeScript source code into JavaScript, generating ESM, CJS, and UMD builds, along with TypeScript type definitions (`.d.ts` files) in the `dist/` directory.
+  This command compiles the TypeScript source code into ESM (`dist/index.mjs`) and CJS
+  (`dist/index.cjs`) builds, along with TypeScript type definitions (`dist/index.d.ts`).
 
 - **Run Unit Tests:**
   ```bash
@@ -89,7 +87,7 @@ Here are the essential commands for development:
 
 ## 🐛 Debugging
 
-For debugging, you can leverage your IDE's debugging capabilities. For example, in VS Code, you can set breakpoints in your TypeScript files (`src/*.ts`) and use the built-in debugger when running `pnpm dev` or `pnpm test`.
+For debugging, you can leverage your IDE's debugging capabilities. For example, in VS Code, you can set breakpoints in TypeScript files under `src/` and use the built-in debugger when running `pnpm dev` or `pnpm test`.
 
 ## 📬 NPM Publishing
 

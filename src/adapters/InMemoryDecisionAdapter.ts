@@ -1,4 +1,4 @@
-import { Decision, DecisionAdapter } from './types';
+import { Decision, DecisionAdapter } from '../types';
 
 /**
  * The InMemoryDecisionAdapter class implements the DecisionAdapter interface

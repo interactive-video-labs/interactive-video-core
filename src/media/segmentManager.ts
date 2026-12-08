@@ -1,4 +1,5 @@
-import { HTMLVideoElementWithControlsList } from './types';
+import { HTMLVideoElementWithControlsList } from '../types';
+import { mediaSourcesMatch } from './mediaSource';
 
 /**
  * Manages the logic for switching to and from video segments.
@@ -81,7 +82,7 @@ export class SegmentManager {
     const currentSrc = this.videoElement.src;
     this._mainVideoSrc = null;
     this._mainVideoCurrentTime = 0;
-    if (this.sourcesMatch(currentSrc, videoUrl)) return;
+    if (mediaSourcesMatch(currentSrc, videoUrl)) return;
 
     this.videoElement.src = videoUrl;
     this.segmentChangeCallback?.(currentSrc, videoUrl);
@@ -89,14 +90,14 @@ export class SegmentManager {
   }
 
   public refreshMainVideoSource(currentUrl: string, refreshedUrl: string): void {
-    if (this._mainVideoSrc && this.sourcesMatch(this._mainVideoSrc, currentUrl)) {
+    if (this._mainVideoSrc && mediaSourcesMatch(this._mainVideoSrc, currentUrl)) {
       this._mainVideoSrc = refreshedUrl;
     }
   }
 
   private activateSegment(newSegmentUrl: string, mainVideoTimestamp: number): void {
     const currentSrc = this.videoElement.src;
-    if (this.sourcesMatch(currentSrc, newSegmentUrl)) return;
+    if (mediaSourcesMatch(currentSrc, newSegmentUrl)) return;
     this.videoElement.src = newSegmentUrl;
     this.segmentChangeCallback?.(currentSrc, newSegmentUrl, mainVideoTimestamp, true);
     this.videoElement.load();
@@ -112,18 +113,6 @@ export class SegmentManager {
     callback: (from: string, to: string, mainVideoTimestamp?: number, isPlaying?: boolean) => void,
   ): void {
     this.segmentChangeCallback = callback;
-  }
-
-  private sourcesMatch(currentSource: string, targetSource: string): boolean {
-    if (currentSource === targetSource) return true;
-    try {
-      return (
-        new URL(currentSource, document.baseURI).href ===
-        new URL(targetSource, document.baseURI).href
-      );
-    } catch {
-      return false;
-    }
   }
 
   /**

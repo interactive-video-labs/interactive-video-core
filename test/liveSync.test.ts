@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IVLabsPlayer } from '../src/player';
-import { WebSocketSyncTransport } from '../src/WebSocketSyncTransport';
+import { WebSocketSyncTransport } from '../src/liveSync/WebSocketSyncTransport';
 import type {
   LiveSyncAdapter,
   LiveSyncClientMessage,

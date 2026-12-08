@@ -1,6 +1,7 @@
-import type { PlayerConfig, PlayerProtectionConfig } from './types';
-import type { HTMLVideoElementWithControlsList } from './types';
+import type { PlayerConfig, PlayerProtectionConfig } from '../types';
+import type { HTMLVideoElementWithControlsList } from '../types';
 import type { SegmentManager } from './segmentManager';
+import { mediaSourcesMatch } from './mediaSource';
 
 export class StreamProtectionManager {
   private protectionTimer?: ReturnType<typeof setTimeout>;
@@ -112,7 +113,7 @@ export class StreamProtectionManager {
 
       this.config.videoUrl = signedUrl;
       this.segmentManager.refreshMainVideoSource(videoUrl, signedUrl);
-      if (this.mediaSourcesMatch(this.videoElement.src, videoUrl)) {
+      if (mediaSourcesMatch(this.videoElement.src, videoUrl)) {
         const currentTime = this.videoElement.currentTime;
         const wasPlaying = !this.videoElement.paused;
         this.videoElement.addEventListener(
@@ -137,18 +138,6 @@ export class StreamProtectionManager {
       console.error('Stream token refresh failed:', error);
     } finally {
       this.refreshingStreamToken = false;
-    }
-  }
-
-  private mediaSourcesMatch(currentSource: string, targetSource: string): boolean {
-    if (currentSource === targetSource) return true;
-    try {
-      return (
-        new URL(currentSource, document.baseURI).href ===
-        new URL(targetSource, document.baseURI).href
-      );
-    } catch {
-      return false;
     }
   }
 }

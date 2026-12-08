@@ -51,7 +51,13 @@ We welcome contributions to `@interactive-video-labs/core`! By contributing, you
 
 ```
 /core
-  ├── src/                # Core source code
+  ├── src/                # Core TypeScript source code
+  │   ├── adapters/       # Decision persistence and remote API adapters
+  │   ├── diagnostics/    # Timeline debugger
+  │   ├── interactions/   # Cue handling and interaction management
+  │   ├── liveSync/       # Live synchronization
+  │   ├── media/          # Media, segments, subtitles, and stream protection
+  │   └── types/          # Shared TypeScript types and interfaces
   ├── examples/           # Example usage of the core module
   ├── test/               # Unit tests
   ├── package.json
@@ -60,25 +66,29 @@ We welcome contributions to `@interactive-video-labs/core`! By contributing, you
 
 ### Module Overview
 
-| File                    | Purpose                                       |
-| :---------------------- | :-------------------------------------------- |
-| `index.ts`              | Entry point for the bundled package           |
-| `player.ts`             | Main engine class `IVLabsPlayer`              |
-| `stateMachine.ts`       | Controls state flow: idle → prompt → branch   |
-| `cueHandler.ts`         | Listens to video cues, emits events           |
-| `interactionManager.ts` | Manages user interaction prompts and branches |
-| `analytics.ts`          | Emits lifecycle and custom events             |
-| `types.ts`              | Shared TypeScript types and interfaces        |
+| File                                       | Purpose                                        |
+| :----------------------------------------- | :--------------------------------------------- |
+| `src/index.ts`                             | Public package entry point and exports         |
+| `src/player.ts`                            | Main engine class `IVLabsPlayer`               |
+| `src/stateMachine.ts`                      | Controls player state transitions              |
+| `src/interactions/cueHandler.ts`            | Listens to video cues and emits events         |
+| `src/interactions/interactionManager.ts`    | Manages user interaction prompts and responses |
+| `src/adapters/`                            | Decision persistence and remote API adapters   |
+| `src/liveSync/`                             | Live session synchronization                   |
+| `src/media/`                                | Video segments, subtitles, and stream handling |
+| `src/types/`                                | Shared TypeScript types and interfaces         |
+| `src/analytics.ts`                          | Emits lifecycle and custom events              |
 
 ### Running Examples
 
-To run the basic HTML demo:
+Build the package, then serve the repository root so the demo can import `dist/index.mjs`:
 
 ```bash
-pnpm dev
+pnpm build
+pnpm serve
 ```
 
-This will typically start a development server that serves the `examples/index.html` file.
+To rebuild automatically while editing source files, run `pnpm dev` in a separate terminal.
 
 ### Testing
 
@@ -98,7 +108,8 @@ To build the package:
 pnpm build
 ```
 
-This command generates ESM, CJS, and UMD builds, along with TypeScript type definitions.
+This command generates ESM (`dist/index.mjs`) and CJS (`dist/index.cjs`) builds, along
+with TypeScript type definitions (`dist/index.d.ts`).
 
 ## Code Style
 

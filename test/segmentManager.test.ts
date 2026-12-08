@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { SegmentManager } from '../src/segmentManager';
+import { SegmentManager } from '../src/media/segmentManager';
 import { HTMLVideoElementWithControlsList } from '../src/types';
 
 describe('SegmentManager', () => {

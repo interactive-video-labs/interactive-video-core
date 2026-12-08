@@ -1,8 +1,8 @@
 import { StateMachine } from './stateMachine';
-import { CueHandler } from './cueHandler';
-import { InteractionManager } from './interactionManager';
+import { CueHandler } from './interactions/cueHandler';
+import { InteractionManager } from './interactions/interactionManager';
 import { Analytics } from './analytics';
-import { SegmentManager } from './segmentManager';
+import { SegmentManager } from './media/segmentManager';
 import { I18n } from './i18n';
 
 import type {
@@ -18,13 +18,13 @@ import type {
   LiveSyncEvent,
   LiveSyncStatusEvent,
 } from './types';
-import { InMemoryDecisionAdapter } from './InMemoryDecisionAdapter';
-import { LocalStorageDecisionAdapter } from './localStorageDecisionAdapter';
+import { InMemoryDecisionAdapter } from './adapters/InMemoryDecisionAdapter';
+import { LocalStorageDecisionAdapter } from './adapters/localStorageDecisionAdapter';
 import { FALLBACK_CSS } from './style';
-import { SubtitlesManager } from './subtitlesManager';
-import { TimelineDebugger } from './timelineDebugger';
-import { LiveSyncManager } from './liveSyncManager';
-import { StreamProtectionManager } from './streamProtectionManager';
+import { SubtitlesManager } from './media/subtitlesManager';
+import { TimelineDebugger } from './diagnostics/timelineDebugger';
+import { LiveSyncManager } from './liveSync/liveSyncManager';
+import { StreamProtectionManager } from './media/streamProtectionManager';
 
 /**
  * The main class for the Interactive Video Labs Player.

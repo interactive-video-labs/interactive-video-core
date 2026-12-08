@@ -4,7 +4,7 @@ import type {
   LiveSyncEvent,
   LiveSyncStatusEvent,
   WebSocketSyncTransportOptions,
-} from './types';
+} from '../types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object';

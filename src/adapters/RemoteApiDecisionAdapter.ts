@@ -4,14 +4,14 @@ import type {
   PlaybackProgress,
   RemoteApiDecisionAdapterOptions,
   RemoteApiSyncOperation,
-} from './types';
+} from '../types';
 
 export type {
   PlaybackProgress,
   RemoteApiDecisionAdapterOptions,
   RemoteApiSyncEvent,
   RemoteApiSyncOperation,
-} from './types';
+} from '../types';
 
 export class RemoteApiError extends Error {
   constructor(
