@@ -5,7 +5,7 @@ import { Decision, DecisionAdapter } from './types';
  * and stores decisions in memory.
  */
 export class InMemoryDecisionAdapter implements DecisionAdapter {
-  private decisions: Decision[] = [];
+  private readonly decisions: Decision[] = [];
 
   /**
    * Saves a decision to the in-memory store.
@@ -27,6 +27,6 @@ export class InMemoryDecisionAdapter implements DecisionAdapter {
    * Clears the decision history in the in-memory store.
    */
   async clearDecisionHistory(): Promise<void> {
-    this.decisions = [];
+    this.decisions.length = 0;
   }
 }
