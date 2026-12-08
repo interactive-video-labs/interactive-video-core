@@ -1,3 +1,9 @@
+## v0.3.9 2026-12-08
+
+### Changed
+
+- Refactor npm publish step in release workflow
+
 ## v0.3.8 2026-12-08
 
 ### Added
