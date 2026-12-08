@@ -1,3 +1,57 @@
+## v0.3.7 2026-12-08
+
+### Added
+
+- Implement WebSocket-based live synchronization and media management
+- implement mediaSourcesMatch utility and refactor related code for consistency
+- trim trailing slashes from base URL in RemoteApiDecisionAdapter
+- add badges for code of conduct, security policy, GitHub stars, open issues, and last commit in README
+- add security policy documentation
+
+### Changed
+
+- Merge pull request #210 from taj54/main
+- Update CONTRIBUTING and DEVELOPER guides for improved clarity and structure
+- //github.com/taj54/interactive-video-core
+- change analyticsOptions type from any to unknown for improved type safety
+- Merge pull request #209 from interactive-video-labs/version-bump/v0.3.6
+- bump version to v0.3.6
+- Merge pull request #208 from taj54/main
+- main' into main
+- //github.com/taj54/interactive-video-core
+- Merge pull request #207 from taj54/main
+- Refactor InteractionManager and related types for improved type safety and response handling
+- main' into main
+- Merge pull request #206 from interactive-video-labs/version-bump/v0.3.5
+- bump version to v0.3.5
+- Refactor event listener management in IVLabsPlayer and SegmentManager for improved cleanup and maintainability
+- Merge pull request #205 from taj54/main
+- Add LiveSyncManager and StreamProtectionManager for enhanced live video synchronization and protection
+- move type definition to liveSync.ts and clean up imports
+- Implement code changes to enhance functionality and improve performance
+- Validate stored decision history shape
+- Share the local storage key across instances
+- Keep decision storage collection stable
+- Allow analytics hooks to unsubscribe
+- Replace repeated translation placeholders
+- Centralize the default locale
+- Release cue handler resources on destroy
+- Avoid mutating registered cue arrays
+- Use a map for analytics hooks
+- Merge pull request #204 from taj54/main
+- add security section to README with vulnerability reporting instructions
+- Merge pull request #202 from taj54/main
+- update pnpm workspace configuration by removing minimum release age exclusions and adding an override for html-encoding-sniffer
+- Merge pull request #201 from taj54/main
+- remove renovate configuration file
+- Merge pull request #200 from taj54/main
+- main' into main
+- Merge pull request #199 from interactive-video-labs/alert-autofix-1
+- Workflow does not contain permissions
+- Update Dependabot configuration for npm and GitHub Actions
+- Merge pull request #196 from taj54/main
+- Merge pull request #195 from taj54/main
+
 ## v0.3.6 2026-12-08
 
 ### Added
