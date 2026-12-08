@@ -3,8 +3,7 @@ import type { CuePoint } from './cue';
 export type InteractionResponse = {
   cueId: string;
   choice: string;
-  //eslint-disable-next-line @typescript-eslint/no-explicit-any
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 };
 
 export type ChoiceVideoSegmentChangeOption = {
@@ -22,27 +21,23 @@ export type ChoiceInteraction = BaseInteraction & {
   type: 'choice';
   options: string[];
   correctAnswer?: string;
-  //eslint-disable-next-line @typescript-eslint/no-explicit-any
-  response?: Record<string, any>;
+  response?: Record<string, unknown>;
 };
 
 export type TextInteraction = BaseInteraction & {
   type: 'text';
-  //eslint-disable-next-line @typescript-eslint/no-explicit-any
-  response?: Record<string, any>;
+  response?: Record<string, unknown>;
 };
 
 export type RatingInteraction = BaseInteraction & {
   type: 'rating';
-  //eslint-disable-next-line @typescript-eslint/no-explicit-any
-  response?: Record<string, any>;
+  response?: Record<string, unknown>;
 };
 
 export type ChoiceVideoSegmentChangeInteraction = BaseInteraction & {
   type: 'choice-video-segment-change';
   options: ChoiceVideoSegmentChangeOption[];
-  //eslint-disable-next-line @typescript-eslint/no-explicit-any
-  response?: Record<string, any>;
+  response?: Record<string, unknown>;
 };
 
 export type InteractionPayload =
@@ -57,5 +52,4 @@ export type InteractionSegment = {
 
 export type InteractionHandler = (payload: InteractionPayload, cue: CuePoint) => void;
 
-//eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type ResponseHandler = (response: any, cue: CuePoint) => void;
+export type ResponseHandler = (response: unknown, cue: CuePoint) => void;

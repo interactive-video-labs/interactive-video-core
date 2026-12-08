@@ -179,8 +179,7 @@ export class IVLabsPlayer {
         this.transitionState('playing');
       }
     });
-    //eslint-disable-next-line @typescript-eslint/no-explicit-any
-    this.interactionManager.onResponse((response: any, cue: CuePoint) => {
+    this.interactionManager.onResponse((response: unknown, cue: CuePoint) => {
       this.timelineDebugger?.recordInteractionResponse(cue.id, response);
       this.analytics.track('onInteractionSelected', {
         event: 'onInteractionSelected',
@@ -189,14 +188,22 @@ export class IVLabsPlayer {
         timestamp: Date.now(),
       });
 
-      if (response && response.nextSegment) {
+      const nextSegment =
+        typeof response === 'object' &&
+        response !== null &&
+        'nextSegment' in response &&
+        typeof response.nextSegment === 'string'
+          ? response.nextSegment
+          : undefined;
+
+      if (nextSegment) {
         this.analytics.track('onBranchJump', {
           event: 'onBranchJump',
           cueId: cue.id,
-          data: { nextSegment: response.nextSegment },
+          data: { nextSegment },
           timestamp: Date.now(),
         });
-        this.segmentManager.playSegment(response.nextSegment);
+        this.segmentManager.playSegment(nextSegment);
       } else {
         this.pauseForInteraction = false;
         this.videoElement.play().catch((error) => {

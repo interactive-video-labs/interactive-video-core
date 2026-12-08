@@ -166,24 +166,37 @@ describe('InteractionManager', () => {
     expect(document.createElement).toHaveBeenCalledTimes(10); // div, h3, p, p, div, 5 buttons
     expect(mockI18n.translate).toHaveBeenCalledWith('Your rating:');
 
-    // Find the rating container and simulate a click on a rating button
-    const ratingContainerMock = (document.createElement as vi.Mock).mock.results.find(
-      (call) => call.value.className === 'ivl-rating-container',
-    )?.value;
+    // Simulate a click on a rendered rating button
+    const ratingButtonMock = (document.createElement as vi.Mock).mock.results
+      .filter((call) => call.value.className === 'ivl-rating-button')[2]?.value;
 
-    expect(ratingContainerMock).toBeDefined();
+    expect(ratingButtonMock).toBeDefined();
 
-    const mockButton = {
-      matches: (selector: string) => selector === '.ivl-rating-button',
-      dataset: { response: '3' },
-    } as unknown as HTMLButtonElement;
-
-    // Manually trigger the event listener callback on the actual ratingContainerMock
-    const addEventListenerCall = (ratingContainerMock.addEventListener as vi.Mock).mock.calls[0];
+    const addEventListenerCall = (ratingButtonMock.addEventListener as vi.Mock).mock.calls[0];
     const eventHandler = addEventListenerCall[1]; // The event handler function
 
-    eventHandler({ target: mockButton });
+    eventHandler();
 
     expect(mockOnResponseCallback).toHaveBeenCalledWith('3', cue);
+  });
+
+  it('should pass through a mapped interaction response', () => {
+    const mappedResponse = { accepted: true };
+    const cue: CuePoint = {
+      id: 'cue5',
+      time: 50,
+      payload: {
+        interaction: {
+          type: 'choice',
+          question: 'Continue?',
+          options: ['yes'],
+          response: { yes: mappedResponse },
+        },
+      },
+    };
+
+    interactionManager.handleUserResponse('yes', cue);
+
+    expect(mockOnResponseCallback).toHaveBeenCalledWith(mappedResponse, cue);
   });
 });
