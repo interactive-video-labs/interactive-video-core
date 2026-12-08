@@ -11,7 +11,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-      artifact-metadata: write
 
     steps:
       - name: Checkout repository
@@ -35,48 +34,5 @@ jobs:
       - name: Build package
         run: pnpm build
 
-      - name: Publish to npm and record artifact metadata
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          PACKAGE_NAME=$(node -p "require('./package.json').name")
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
-
-          RAW_PACK=$(npm pack --json --pack-destination "$RUNNER_TEMP")
-          PACK_JSON=$(printf '%s\n' "$RAW_PACK" | awk '/^\[/{flag=1} flag')
-          FILENAME=$(printf '%s\n' "$PACK_JSON" | jq -r '.[0].filename')
-          TARBALL_PATH="$RUNNER_TEMP/$FILENAME"
-
-          test -f "$TARBALL_PATH"
-          DIGEST="sha256:$(sha256sum "$TARBALL_PATH" | cut -d ' ' -f1)"
-
-          pnpm publish --access public --no-git-checks --provenance
-
-          ARTIFACT_URL=""
-          for attempt in 1 2 3 4 5; do
-            if ARTIFACT_URL=$(npm view "${PACKAGE_NAME}@${PACKAGE_VERSION}" dist.tarball 2>/dev/null) && [ -n "$ARTIFACT_URL" ]; then
-              break
-            fi
-            sleep 3
-          done
-          test -n "$ARTIFACT_URL"
-
-          jq -n \
-            --arg name "$PACKAGE_NAME" \
-            --arg version "$PACKAGE_VERSION" \
-            --arg digest "$DIGEST" \
-            --arg artifact_url "$ARTIFACT_URL" \
-            --arg github_repository "$GITHUB_REPOSITORY" \
-            '{
-              name: $name,
-              version: $version,
-              digest: $digest,
-              artifact_url: $artifact_url,
-              registry_url: "https://registry.npmjs.org/",
-              github_repository: $github_repository
-            }' > "$RUNNER_TEMP/artifact-metadata.json"
-
-          gh api \
-            --method POST \
-            "orgs/${GITHUB_REPOSITORY_OWNER}/artifacts/metadata/storage-record" \
-            --input "$RUNNER_TEMP/artifact-metadata.json"
+      - name: Publish to npm
+        run: pnpm publish --access public --no-git-checks --provenance
