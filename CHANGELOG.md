@@ -1,3 +1,14 @@
+## v0.3.8 2026-12-08
+
+### Added
+
+- Add artifact metadata linking to npm registry in release workflow
+
+### Changed
+
+- Merge pull request #212 from taj54/main
+- main' into main
+
 ## v0.3.7 2026-12-08
 
 ### Added
