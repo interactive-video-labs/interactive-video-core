@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { CueHandler, CueCallback } from '../src/cueHandler';
+import { CueHandler, CueCallback } from '../src/interactions/cueHandler';
 import { CuePoint } from '../src/types';
 
 describe('CueHandler', () => {

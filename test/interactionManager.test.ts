@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { InteractionManager } from '../src/interactionManager';
+import { InteractionManager } from '../src/interactions/interactionManager';
 import { CuePoint, InteractionPayload } from '../src/types';
 import { I18n } from '../src/i18n';
 

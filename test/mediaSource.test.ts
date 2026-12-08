@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mediaSourcesMatch } from '../src/mediaSource';
+import { mediaSourcesMatch } from '../src/media/mediaSource';
 
 describe('mediaSourcesMatch', () => {
   it('matches equivalent relative and absolute URLs', () => {

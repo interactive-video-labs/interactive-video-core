@@ -9,9 +9,9 @@ import type {
   PlayerConfig,
   Decision,
   HTMLVideoElementWithControlsList,
-} from './types';
-import type { SegmentManager } from './segmentManager';
-import { mediaSourcesMatch } from './mediaSource';
+} from '../types';
+import type { SegmentManager } from '../media/segmentManager';
+import { mediaSourcesMatch } from '../media/mediaSource';
 
 type LiveSyncOptions = {
   adapter?: LiveSyncAdapter;

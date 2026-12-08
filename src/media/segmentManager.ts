@@ -1,4 +1,4 @@
-import { HTMLVideoElementWithControlsList } from './types';
+import { HTMLVideoElementWithControlsList } from '../types';
 import { mediaSourcesMatch } from './mediaSource';
 
 /**

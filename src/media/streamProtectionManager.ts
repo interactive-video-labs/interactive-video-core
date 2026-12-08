@@ -1,5 +1,5 @@
-import type { PlayerConfig, PlayerProtectionConfig } from './types';
-import type { HTMLVideoElementWithControlsList } from './types';
+import type { PlayerConfig, PlayerProtectionConfig } from '../types';
+import type { HTMLVideoElementWithControlsList } from '../types';
 import type { SegmentManager } from './segmentManager';
 import { mediaSourcesMatch } from './mediaSource';
 

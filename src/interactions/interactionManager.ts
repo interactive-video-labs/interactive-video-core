@@ -10,8 +10,8 @@ import {
   RatingInteraction,
   InteractionHandler,
   ResponseHandler,
-} from './types';
-import { I18n } from './i18n';
+} from '../types';
+import { I18n } from '../i18n';
 
 export class InteractionManager {
   private onPromptCallback?: InteractionHandler;

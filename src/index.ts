@@ -1,9 +1,9 @@
 export { IVLabsPlayer } from './player';
 export { StateMachine } from './stateMachine';
-export { CueHandler } from './cueHandler';
-export { InteractionManager } from './interactionManager';
+export { CueHandler } from './interactions/cueHandler';
+export { InteractionManager } from './interactions/interactionManager';
 export { Analytics } from './analytics';
-export { RemoteApiDecisionAdapter, RemoteApiError } from './RemoteApiDecisionAdapter';
-export { WebSocketSyncTransport } from './WebSocketSyncTransport';
+export { RemoteApiDecisionAdapter, RemoteApiError } from './adapters/RemoteApiDecisionAdapter';
+export { WebSocketSyncTransport } from './liveSync/WebSocketSyncTransport';
 
 export * from './types';

@@ -1,15 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { IVLabsPlayer } from '../src/player';
 import { StateMachine } from '../src/stateMachine';
-import { CueHandler } from '../src/cueHandler';
-import { InteractionManager } from '../src/interactionManager';
+import { CueHandler } from '../src/interactions/cueHandler';
+import { InteractionManager } from '../src/interactions/interactionManager';
 import { Analytics } from '../src/analytics';
 import { PlayerConfig, CuePoint } from '../src/types';
 
 // Mock dependencies
 vi.mock('../src/stateMachine');
-vi.mock('../src/cueHandler');
-vi.mock('../src/interactionManager');
+vi.mock('../src/interactions/cueHandler');
+vi.mock('../src/interactions/interactionManager');
 vi.mock('../src/analytics');
 
 describe('IVLabsPlayer', () => {

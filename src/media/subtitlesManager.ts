@@ -1,4 +1,4 @@
-import type { CuePoint, ExtendedTextTrackCue } from './types';
+import type { CuePoint, ExtendedTextTrackCue } from '../types';
 
 /**
  * Manages subtitles for a video element.

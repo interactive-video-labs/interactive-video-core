@@ -1,4 +1,4 @@
-import type { CuePoint, DebugEvent, DebugEventType, PlayerState } from './types';
+import type { CuePoint, DebugEvent, DebugEventType, PlayerState } from '../types';
 
 /**
  * Renders an opt-in timeline and event log for inspecting player behavior.

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SubtitlesManager } from '../src/subtitlesManager';
+import { SubtitlesManager } from '../src/media/subtitlesManager';
 
 describe('SubtitlesManager', () => {
   it('preserves non-subtitle cue times and remaps only matching subtitle cues', () => {
