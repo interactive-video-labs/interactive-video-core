@@ -13,6 +13,7 @@ export class SegmentManager {
     mainVideoTimestamp?: number,
     isPlaying?: boolean,
   ) => void;
+  private loadedMetadataListeners = new Set<EventListener>();
 
   constructor(videoElement: HTMLVideoElementWithControlsList) {
     this.videoElement = videoElement;
@@ -20,33 +21,40 @@ export class SegmentManager {
   }
 
   private bindEvents(): void {
-    this.videoElement.addEventListener('ended', () => {
-      if (this._mainVideoSrc) {
-        console.log('Segment ended. Resuming main video:', this._mainVideoSrc);
+    this.videoElement.addEventListener('ended', this.handleVideoEnded);
+  }
 
-        const resumeSrc = this._mainVideoSrc;
-        const resumeTime = this._mainVideoCurrentTime;
-        const segmentSrc = this.videoElement.src;
+  private handleVideoEnded = (): void => {
+    if (this._mainVideoSrc) {
+      console.log('Segment ended. Resuming main video:', this._mainVideoSrc);
 
-        this._mainVideoSrc = null;
-        this._mainVideoCurrentTime = 0;
+      const resumeSrc = this._mainVideoSrc;
+      const resumeTime = this._mainVideoCurrentTime;
+      const segmentSrc = this.videoElement.src;
 
-        this.videoElement.src = resumeSrc;
-        this.segmentChangeCallback?.(segmentSrc, resumeSrc, resumeTime, true);
-        this.videoElement.load();
+      this._mainVideoSrc = null;
+      this._mainVideoCurrentTime = 0;
 
-        this.videoElement.addEventListener(
-          'loadedmetadata',
-          () => {
-            this.videoElement.currentTime = resumeTime;
-            this.videoElement.play().catch((err) => {
-              console.error('Error resuming main video:', err);
-            });
-          },
-          { once: true },
-        );
-      }
-    });
+      this.videoElement.src = resumeSrc;
+      this.segmentChangeCallback?.(segmentSrc, resumeSrc, resumeTime, true);
+      this.videoElement.load();
+
+      this.addLoadedMetadataListener(() => {
+        this.videoElement.currentTime = resumeTime;
+        this.videoElement.play().catch((err) => {
+          console.error('Error resuming main video:', err);
+        });
+      });
+    }
+  };
+
+  private addLoadedMetadataListener(callback: () => void): void {
+    const listener: EventListener = () => {
+      this.loadedMetadataListeners.delete(listener);
+      callback();
+    };
+    this.loadedMetadataListeners.add(listener);
+    this.videoElement.addEventListener('loadedmetadata', listener, { once: true });
   }
 
   /**
@@ -92,16 +100,12 @@ export class SegmentManager {
     this.videoElement.src = newSegmentUrl;
     this.segmentChangeCallback?.(currentSrc, newSegmentUrl, mainVideoTimestamp, true);
     this.videoElement.load();
-    this.videoElement.addEventListener(
-      'loadedmetadata',
-      () => {
-        this.videoElement.play().catch((error) => {
-          console.error('Error playing segment video:', error);
-        });
-        console.log('Playing segment video:', newSegmentUrl);
-      },
-      { once: true },
-    );
+    this.addLoadedMetadataListener(() => {
+      this.videoElement.play().catch((error) => {
+        console.error('Error playing segment video:', error);
+      });
+      console.log('Playing segment video:', newSegmentUrl);
+    });
   }
 
   public onSegmentChange(
@@ -127,7 +131,10 @@ export class SegmentManager {
    * Removes event listeners.
    */
   public destroy(): void {
-    // No specific cleanup needed for event listeners added with { once: true }
-    // If other persistent listeners were added, they would be removed here.
+    this.videoElement.removeEventListener('ended', this.handleVideoEnded);
+    for (const listener of this.loadedMetadataListeners) {
+      this.videoElement.removeEventListener('loadedmetadata', listener);
+    }
+    this.loadedMetadataListeners.clear();
   }
 }
