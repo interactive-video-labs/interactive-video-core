@@ -13,8 +13,7 @@ export type PlayerConfig = {
   autoplay?: boolean;
   loop?: boolean;
   debugger?: boolean;
-  //eslint-disable-next-line @typescript-eslint/no-explicit-any
-  analyticsOptions?: Record<string, any>;
+  analyticsOptions?: Record<string, unknown>;
   interactions?: InteractionPayload[];
   initialState?: PlayerState;
   decisionAdapterType?: 'memory' | 'localStorage';
