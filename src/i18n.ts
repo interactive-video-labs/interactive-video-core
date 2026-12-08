@@ -80,8 +80,9 @@ export class I18n {
       return text;
     }
 
-    return Object.entries(options).reduce((acc, [key, value]) => {
-      return acc.replace(`{{${key}}}`, value);
-    }, text);
+    return Object.entries(options).reduce(
+      (result, [key, value]) => result.split(`{{${key}}}`).join(value),
+      text,
+    );
   }
 }
