@@ -115,6 +115,10 @@ describe('CueHandler', () => {
     cueHandler.destroy();
     // @ts-ignore
     expect(cueHandler.triggered.size).toBe(0);
+    expect(videoElement.removeEventListener).toHaveBeenCalledWith(
+      'timeupdate',
+      expect.any(Function),
+    );
   });
 
   it('should call loadCues correctly', () => {

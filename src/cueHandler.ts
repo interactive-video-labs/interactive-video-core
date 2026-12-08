@@ -77,6 +77,9 @@ export class CueHandler {
    * Destroys the CueHandler instance.
    */
   public destroy() {
+    this.stop();
+    this.cues = [];
+    this.callback = undefined;
     this.triggered.clear();
   }
 }
