@@ -55,7 +55,7 @@
     "eslint-plugin-prettier": "^5.5.7",
     "http-server": "^14.1.1",
     "jsdom": "^31.0.1",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "rimraf": "^6.1.4",
     "tsup": "^9.0.0",
     "typescript": "^5.9.3",
