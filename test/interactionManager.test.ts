@@ -167,8 +167,9 @@ describe('InteractionManager', () => {
     expect(mockI18n.translate).toHaveBeenCalledWith('Your rating:');
 
     // Simulate a click on a rendered rating button
-    const ratingButtonMock = (document.createElement as vi.Mock).mock.results
-      .filter((call) => call.value.className === 'ivl-rating-button')[2]?.value;
+    const ratingButtonMock = (document.createElement as vi.Mock).mock.results.filter(
+      (call) => call.value.className === 'ivl-rating-button',
+    )[2]?.value;
 
     expect(ratingButtonMock).toBeDefined();
 

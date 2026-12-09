@@ -66,18 +66,18 @@ We welcome contributions to `@interactive-video-labs/core`! By contributing, you
 
 ### Module Overview
 
-| File                                       | Purpose                                        |
-| :----------------------------------------- | :--------------------------------------------- |
-| `src/index.ts`                             | Public package entry point and exports         |
-| `src/player.ts`                            | Main engine class `IVLabsPlayer`               |
-| `src/stateMachine.ts`                      | Controls player state transitions              |
-| `src/interactions/cueHandler.ts`            | Listens to video cues and emits events         |
-| `src/interactions/interactionManager.ts`    | Manages user interaction prompts and responses |
-| `src/adapters/`                            | Decision persistence and remote API adapters   |
-| `src/liveSync/`                             | Live session synchronization                   |
-| `src/media/`                                | Video segments, subtitles, and stream handling |
-| `src/types/`                                | Shared TypeScript types and interfaces         |
-| `src/analytics.ts`                          | Emits lifecycle and custom events              |
+| File                                     | Purpose                                        |
+| :--------------------------------------- | :--------------------------------------------- |
+| `src/index.ts`                           | Public package entry point and exports         |
+| `src/player.ts`                          | Main engine class `IVLabsPlayer`               |
+| `src/stateMachine.ts`                    | Controls player state transitions              |
+| `src/interactions/cueHandler.ts`         | Listens to video cues and emits events         |
+| `src/interactions/interactionManager.ts` | Manages user interaction prompts and responses |
+| `src/adapters/`                          | Decision persistence and remote API adapters   |
+| `src/liveSync/`                          | Live session synchronization                   |
+| `src/media/`                             | Video segments, subtitles, and stream handling |
+| `src/types/`                             | Shared TypeScript types and interfaces         |
+| `src/analytics.ts`                       | Emits lifecycle and custom events              |
 
 ### Running Examples
 
