@@ -65,7 +65,7 @@ import {
 const decisionAdapter = new LocalStorageDecisionAdapter();
 
 const playerConfig = {
-  videoUrl: 'https://interactive-video-labs.github.io/assets/sample-video.mp4',
+  videoUrl: 'https://interactive-video-labs.github.io/video/sample-video/sample-video.mp4',
   cues: [
     {
       id: 'intro',
@@ -101,11 +101,11 @@ const playerConfig = {
           options: [
             {
               level: 'Segment A',
-              video: 'https://interactive-video-labs.github.io/assets/sample-interaction-1.mp4',
+              video: 'https://interactive-video-labs.github.io/video/sample-video/sample-interaction-1.mp4',
             },
             {
               level: 'Segment B',
-              video: 'https://interactive-video-labs.github.io/assets/sample-interaction-2.mp4',
+              video: 'https://interactive-video-labs.github.io/video/sample-video/sample-interaction-2.mp4',
             },
           ],
         },
