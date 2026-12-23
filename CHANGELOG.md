@@ -1,3 +1,18 @@
+## v0.3.11 2026-12-23
+
+### Changed
+
+- Merge pull request #225 from taj54/main
+- Refactor code structure for improved readability and maintainability
+- update pnpm version to 12.30.1 in workflows and package files
+- Merge pull request #223 from interactive-video-labs/dependabot/github_actions/taj54/universal-version-bump-1.7.2
+- bump taj54/universal-version-bump from 1.7.0 to 1.7.2
+- Merge pull request #219 from taj54/main
+
+### Fixed
+
+- update video URLs in README for correct asset paths
+
 ## v0.3.10 2026-12-12
 
 ### Added
