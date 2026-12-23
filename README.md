@@ -101,11 +101,13 @@ const playerConfig = {
           options: [
             {
               level: 'Segment A',
-              video: 'https://interactive-video-labs.github.io/video/sample-video/sample-interaction-1.mp4',
+              video:
+                'https://interactive-video-labs.github.io/video/sample-video/sample-interaction-1.mp4',
             },
             {
               level: 'Segment B',
-              video: 'https://interactive-video-labs.github.io/video/sample-video/sample-interaction-2.mp4',
+              video:
+                'https://interactive-video-labs.github.io/video/sample-video/sample-interaction-2.mp4',
             },
           ],
         },
