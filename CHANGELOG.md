@@ -1,3 +1,25 @@
+## v0.3.12 — 2026-12-29
+
+### ♻️ Refactoring
+
+- **adapters:** split RemoteApiDecisionAdapter into submodules (`4a92f89`)
+- **core:** split IVLabsPlayer and TimelineDebugger into modules (`e55ff58`)
+
+### 🔧 Chores & Dependencies
+
+- **vitest:** configure ESM loading for configLoader native (`dc35b6d`)
+- type added in the package.json (`0eb7a03`)
+- import renamed (`3e501ee`)
+- remove unnecessary files (`81880fc`)
+- update tsconfig for library declaration output (`5cf2b60`)
+
+### 📝 Other Changes
+
+- Merge pull request #230 from taj54/main (`409017c`)
+- Merge pull request #229 from taj54/main (`cfdfe42`)
+- //github.com/taj54/interactive-video-core (`941ee0a`)
+- Merge pull request #228 from taj54/main (`a40e577`)
+
 ## v0.3.11 2026-12-23
 
 ### Changed
