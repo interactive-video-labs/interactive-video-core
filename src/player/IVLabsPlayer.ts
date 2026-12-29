@@ -17,6 +17,7 @@ import type {
   LiveSyncClientMessage,
   LiveSyncEvent,
   LiveSyncStatusEvent,
+  MediaRequestOverride,
   PlayerConfig,
   PlayerState,
   Translations,
@@ -24,12 +25,13 @@ import type {
 import { createI18n, createPlayerDom, injectFallbackCss, resolveDecisionAdapter } from './domSetup';
 import { bindPlayerEvents, bindSegmentEvents, unbindVideoEvents } from './eventBindings';
 import { configureStateTransitions, transitionPlayerState } from './stateController';
+import { type PlaybackSnapshot, StreamDeliveryManager } from '../media/streamDeliveryManager';
 import type { VideoEventBinding } from './types';
 
 /**
  * The main class for the Interactive Video Labs Player.
  * Orchestrates video playback, cue handling, interaction management,
- * live sync, and analytics tracking.
+ * live sync, stream delivery recovery, and analytics tracking.
  */
 export class IVLabsPlayer {
   private videoElement: HTMLVideoElementWithControlsList;
@@ -43,6 +45,7 @@ export class IVLabsPlayer {
   private decisionAdapter: DecisionAdapter;
   private liveSyncManager: LiveSyncManager;
   private streamProtectionManager: StreamProtectionManager;
+  private streamDeliveryManager?: StreamDeliveryManager;
   private subtitlesManager?: SubtitlesManager;
   private timelineDebugger?: TimelineDebugger;
   private pauseForInteraction = false;
@@ -50,6 +53,7 @@ export class IVLabsPlayer {
   private videoContainer: HTMLElement;
   private subtitlesElement?: HTMLTrackElement;
   private videoEventListeners: VideoEventBinding[] = [];
+  private deliveryEventListeners: VideoEventBinding[] = [];
   private eventsBound = false;
 
   constructor(target: string, config: PlayerConfig) {
@@ -129,6 +133,96 @@ export class IVLabsPlayer {
     };
   }
 
+  private initStreamDeliveryManager(initialUrl: string): void {
+    this.streamDeliveryManager?.destroy();
+
+    this.streamDeliveryManager = new StreamDeliveryManager(
+      initialUrl,
+      this.config.protection ?? {},
+      {
+        getVideoUrl: () => this.videoElement.currentSrc || this.videoElement.src || initialUrl,
+        getCurrentTime: () => this.videoElement.currentTime || 0,
+        isPlaying: () => !this.videoElement.paused && !this.videoElement.ended,
+        applySourceSwap: (url, snapshot, override) => this.applySourceSwap(url, snapshot, override),
+        emitTerminalError: (message, detail) => {
+          transitionPlayerState(this.stateMachine, 'error', this.timelineDebugger);
+          this.timelineDebugger?.recordPlaybackEvent('error');
+          this.analytics.track('ERROR', {
+            event: 'ERROR',
+            timestamp: Date.now(),
+            error: message,
+            ...detail,
+          });
+        },
+      },
+    );
+  }
+
+  private async applySourceSwap(
+    url: string,
+    snapshot: PlaybackSnapshot,
+    override?: MediaRequestOverride,
+  ): Promise<void> {
+    const targetUrl = override?.url ?? url;
+
+    if (override?.credentials) {
+      this.videoElement.crossOrigin =
+        override.credentials === 'include' ? 'use-credentials' : 'anonymous';
+    }
+
+    await new Promise<void>((resolve) => {
+      const onLoaded = () => {
+        this.videoElement.removeEventListener('loadedmetadata', onLoaded);
+        if (snapshot.currentTime > 0 && Number.isFinite(snapshot.currentTime)) {
+          this.videoElement.currentTime = snapshot.currentTime;
+        }
+        if (snapshot.wasPlaying) {
+          void this.videoElement.play().catch(() => {
+            // Ignore autoplay restriction errors on swap
+          });
+        }
+        resolve();
+      };
+
+      this.videoElement.addEventListener('loadedmetadata', onLoaded);
+      this.videoElement.src = targetUrl;
+      this.videoElement.load();
+    });
+  }
+
+  private bindDeliveryEvents(): void {
+    if (this.deliveryEventListeners.length > 0) return;
+
+    const onHealthy = () => {
+      this.streamDeliveryManager?.markPlaybackHealthy();
+    };
+
+    const onError = () => {
+      if (!this.streamDeliveryManager) return;
+      const failedUrl =
+        this.videoElement.currentSrc || this.videoElement.src || this.config.videoUrl;
+      if (!failedUrl) return;
+
+      const mediaError = this.videoElement.error;
+      const isNetworkOrTimeout = mediaError?.code === MediaError.MEDIA_ERR_NETWORK;
+
+      void this.streamDeliveryManager.handleDeliveryFailure({
+        failedUrl,
+        isNetworkOrTimeout,
+      });
+    };
+
+    this.deliveryEventListeners = [
+      { event: 'playing', listener: onHealthy },
+      { event: 'canplay', listener: onHealthy },
+      { event: 'error', listener: onError },
+    ];
+
+    for (const { event, listener } of this.deliveryEventListeners) {
+      this.videoElement.addEventListener(event, listener);
+    }
+  }
+
   private start(cues?: CuePoint[]): void {
     this.cueHandler.registerCues(cues || []);
     this.timelineDebugger?.setCues(cues || []);
@@ -136,10 +230,9 @@ export class IVLabsPlayer {
       throw new Error('videoUrl must be provided in the PlayerConfig.');
     }
     this.videoElement.src = this.config.videoUrl;
-    this.streamProtectionManager.scheduleStreamTokenRefresh(
-      this.config.videoUrl,
-      this.config.protection?.expiresAt,
-    );
+    this.initStreamDeliveryManager(this.config.videoUrl);
+    this.bindDeliveryEvents();
+
     if (!this.eventsBound) {
       this.videoEventListeners = bindPlayerEvents(this.createEventBindingDeps());
       this.eventsBound = true;
@@ -225,12 +318,16 @@ export class IVLabsPlayer {
   /** Cleans up the player, removes listeners and resets state. */
   public destroy(): void {
     console.log('IVLabsPlayer destroy() called.');
+    this.streamDeliveryManager?.destroy();
+    this.streamDeliveryManager = undefined;
     this.streamProtectionManager.destroy();
     this.cueHandler.destroy();
     this.interactionManager.destroy();
     this.timelineDebugger?.destroy();
     this.segmentManager.destroy();
     this.liveSyncManager.destroy();
+    unbindVideoEvents(this.videoElement, this.deliveryEventListeners);
+    this.deliveryEventListeners = [];
     unbindVideoEvents(this.videoElement, this.videoEventListeners);
     this.videoEventListeners = [];
     this.eventsBound = false;

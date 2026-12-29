@@ -22,11 +22,6 @@ export type PlayerConfig = {
   protection?: PlayerProtectionConfig;
 };
 
-export type StreamTokenRefreshResult = {
-  signedUrl: string;
-  expiresAt: number | Date;
-};
-
 export type PlayerProtectionConfig = {
   preventContextMenu?: boolean;
   disableDownloadAttribute?: boolean;
@@ -39,10 +34,21 @@ export type PlayerProtectionConfig = {
   };
   expiresAt?: number | Date;
   refreshBeforeExpiryMs?: number;
-  onStreamTokenExpiring?: (context: {
-    videoUrl: string;
-    expiresAt: number;
-  }) => string | StreamTokenRefreshResult | Promise<string | StreamTokenRefreshResult>;
+  onStreamTokenExpiring?: (
+    context: StreamTokenRefreshContext,
+  ) => string | StreamTokenRefreshResult | Promise<string | StreamTokenRefreshResult>;
+
+  // Pre-fetch, multi-CDN & 401/403 recovery
+  prefetchLeadMs?: number;
+  fallbackUrls?: CdnCandidate[];
+  cdnCooldownMs?: number;
+  maxUnauthorizedRetries?: number;
+
+  // Host-decoupled hooks
+  resolveMediaRequest?: (
+    context: MediaRequestContext,
+  ) => MediaRequestOverride | void | Promise<MediaRequestOverride | void>;
+  onProtectionEvent?: (event: ProtectionEvent) => void;
 };
 
 export type PlayerEvent =
@@ -60,3 +66,57 @@ export type StateTransition<S extends string> = {
   condition?: () => boolean;
   action?: () => void;
 };
+
+export type RefreshReason = 'prefetch' | 'expiring' | 'unauthorized' | 'cdn_failover';
+
+export type MediaRequestKind = 'manifest' | 'segment' | 'media' | 'subtitle';
+
+export interface CdnCandidate {
+  id: string;
+  url: string;
+  expiresAt?: number | Date;
+}
+
+export interface StreamTokenRefreshContext {
+  videoUrl: string;
+  expiresAt?: number;
+  reason: RefreshReason;
+  currentTime: number;
+  failedUrl?: string;
+  statusCode?: number;
+}
+
+export type StreamTokenRefreshResult =
+  | string
+  | {
+      signedUrl: string;
+      expiresAt?: number | Date;
+      fallbackUrls?: CdnCandidate[];
+    };
+
+export interface MediaRequestContext {
+  url: string;
+  kind: MediaRequestKind;
+  attempt: number;
+}
+
+export interface MediaRequestOverride {
+  url?: string;
+  headers?: Record<string, string>;
+  credentials?: RequestCredentials;
+}
+
+export type ProtectionEventType =
+  | 'prefetch_started'
+  | 'prefetch_succeeded'
+  | 'prefetch_failed'
+  | 'token_refreshed'
+  | 'cdn_failover'
+  | 'auth_recovery_retry'
+  | 'auth_recovery_failed'
+  | 'deterrent_triggered';
+
+export interface ProtectionEvent {
+  type: ProtectionEventType;
+  detail?: Record<string, unknown>;
+}

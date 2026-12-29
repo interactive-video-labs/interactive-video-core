@@ -316,10 +316,14 @@ describe('IVLabsPlayer', () => {
       .pop()?.[1] as EventListener;
     loadedMetadataCallback();
 
-    expect(onStreamTokenExpiring).toHaveBeenCalledWith({
-      videoUrl: 'main-video.mp4',
-      expiresAt: expect.any(Number),
-    });
+    expect(onStreamTokenExpiring).toHaveBeenCalledWith(
+      expect.objectContaining({
+        videoUrl: 'main-video.mp4',
+        expiresAt: expect.any(Number),
+        reason: 'expiring',
+        currentTime: 12,
+      }),
+    );
     expect(videoElement.src).toBe('refreshed-video.mp4');
     expect(videoElement.currentTime).toBe(12);
     expect(videoElement.play).toHaveBeenCalled();
