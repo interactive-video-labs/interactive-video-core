@@ -1,3 +1,20 @@
+## v0.4.0 — 2026-12-29
+
+### ✨ Features
+
+- **protection:** add signed-URL prefetch, CDN failover, and 401/403 recovery (`d1e8f90`)
+
+### 📚 Documentation
+
+- readme updated (`dd659f7`)
+
+### 📝 Other Changes
+
+- Merge pull request #233 from taj54/main (`e20778d`)
+- main' into main (`51e1d86`)
+- Merge pull request #232 from taj54/main (`95fd986`)
+- //github.com/taj54/interactive-video-core (`9e8ab72`)
+
 ## v0.3.12 — 2026-12-29
 
 ### ♻️ Refactoring
