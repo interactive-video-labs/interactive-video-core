@@ -1,6 +1,6 @@
 {
   "name": "@interactive-video-labs/core",
-  "version": "0.3.12",
+  "version": "0.4.0",
   "description": "Framework-agnostic interactive video engine core",
   "type": "module",
   "main": "dist/index.cjs",
