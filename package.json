@@ -34,7 +34,10 @@
     "education",
     "state-machine"
   ],
-  "author": "Taj",
+  "author": {
+    "name": "Taj",
+    "email": "tajulislamj200@gmail.com"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
