@@ -27,7 +27,7 @@
   </a>
 </p>
 
-Welcome to `@interactive-video-labs/core` — the framework-agnostic TypeScript module powering interactive video experiences. This engine is designed to be lightweight, extendable, and usable across React, Vue, or plain JavaScript apps.
+Welcome to `@interactive-video-labs/core` — the framework-agnostic TypeScript module powering interactive video experiences. This engine is designed to be lightweight, extendable, and usable across React, Vue, Angular, Svelte, or plain JavaScript apps.
 
 ---
 
@@ -149,16 +149,15 @@ const player = new IVLabsPlayer('player-container', playerConfig);
 // The player is initialized by its constructor. Call player.play() to start playback.
 ```
 
-### Player Protection
+### Player Protection & Resilient Stream Delivery
 
-Optional client-side deterrents and stream-token refresh can be configured through `protection`.
-These measures discourage casual saving but do not prevent screen recording or guarantee that
-media cannot be extracted. Provide the signed URL's expiry timestamp so the player can request a
-replacement before it expires:
+Optional client-side deterrents, proactive signed-URL background pre-fetching, multi-CDN failover, and bounded `401`/`403` mid-playback recovery can be configured through `protection` (`PlayerProtectionConfig` / `ProtectionConfig`).
+
+> **Note:** Client-side measures discourage casual saving but do not replace server-side token validation, entitlement checks, or DRM.
 
 ```typescript
 const player = new IVLabsPlayer('player-container', {
-  videoUrl: 'https://cdn.example.com/lesson.mp4?token=initial',
+  videoUrl: 'https://cdn-primary.example.com/lesson.mp4?token=initial',
   protection: {
     preventContextMenu: true,
     disableDownloadAttribute: true,
@@ -171,22 +170,45 @@ const player = new IVLabsPlayer('player-container', {
     },
     expiresAt: Date.now() + 5 * 60 * 1000,
     refreshBeforeExpiryMs: 30_000,
-    onStreamTokenExpiring: async () => {
-      const response = await fetch('/api/ivl/stream-token');
-      const { signedUrl, expiresAt } = await response.json();
-      return { signedUrl, expiresAt };
+    prefetchLeadMs: 20_000,
+    cdnCooldownMs: 15_000,
+    maxUnauthorizedRetries: 2,
+    fallbackUrls: [
+      { id: 'cdn-backup-1', url: 'https://cdn-backup.example.com/lesson.mp4?token=initial' },
+    ],
+    onStreamTokenExpiring: async ({ reason, currentTime, failedUrl, statusCode }) => {
+      const response = await fetch('/api/ivl/stream-token/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason, currentTime, failedUrl, statusCode }),
+      });
+      const { signedUrl, expiresAt, fallbackUrls } = await response.json();
+      return { signedUrl, expiresAt, fallbackUrls };
+    },
+    resolveMediaRequest: async ({ url, kind, attempt }) => {
+      // Optionally override URL, headers, or credentials without coupling core to host auth
+      return { credentials: 'include' };
+    },
+    onProtectionEvent: (event) => {
+      console.log('Protection event:', event.type, event.detail);
     },
   },
 });
 ```
 
-`expiresAt` accepts a Unix timestamp in milliseconds or a `Date`. The refresh callback can return
-a URL string for a one-time refresh, or `{ signedUrl, expiresAt }` to schedule the next refresh.
-Playback position and play/pause state are restored after the new source loads.
+- **`expiresAt`**: Accepts a Unix timestamp in milliseconds or a `Date`.
+- **`prefetchLeadMs`**: Runs a single-flight background pre-fetch ahead of `refreshBeforeExpiryMs` (with exponential backoff + jitter on failure) without interrupting playback.
+- **`fallbackUrls` & `cdnCooldownMs`**: Automatically fails over on network/timeout/`5xx` errors, respects per-CDN cooldown windows, and invokes `onStreamTokenExpiring` with `reason: 'cdn_failover'` when candidates are exhausted.
+- **`maxUnauthorizedRetries`**: Bounds mid-playback `401`/`403` recovery attempts; restores `currentTime` and play/pause state on success and emits a terminal `ERROR` event when exhausted.
+- **`onStreamTokenExpiring`**: Receives `{ videoUrl, expiresAt, reason?, currentTime?, failedUrl?, statusCode? }` where `reason` is `'prefetch' | 'expiring' | 'unauthorized' | 'cdn_failover'`. May return a URL string or `{ signedUrl, expiresAt?, fallbackUrls? }`.
+- **`resolveMediaRequest`**: Host-decoupled hook receiving `{ url, kind, attempt }` and returning optional `{ url?, headers?, credentials? }`.
+- **`onProtectionEvent`**: Emits normalized lifecycle events (`prefetch_started`, `prefetch_succeeded`, `prefetch_failed`, `token_refreshed`, `cdn_failover`, `auth_recovery_retry`, `auth_recovery_failed`, `deterrent_triggered`).
+
+Calling `player.destroy()` clears all timers, listeners, and in-flight refresh state. No host authentication state or storage access exists inside `@interactive-video-labs/core`.
 
 ### Decision Tracking and Persistence
 
-The `@interactive-video-labs/core` module now supports tracking and persisting user decisions made during interactions. This is achieved through the `DecisionAdapter` interface, which allows you to define how decisions are stored and retrieved. Two concrete implementations are provided:
+The `@interactive-video-labs/core` module supports tracking and persisting user decisions made during interactions. This is achieved through the `DecisionAdapter` interface, which allows you to define how decisions are stored and retrieved. Two concrete implementations are provided:
 
 - **`InMemoryDecisionAdapter`**: Stores decisions in memory. This is useful for temporary tracking within a single session.
 - **`LocalStorageDecisionAdapter`**: Stores decisions in the browser's local storage, providing persistence across sessions.
@@ -369,6 +391,7 @@ The `@interactive-video-labs/core` engine includes the following core functional
 - **Interaction Manager:** Renders and manages various interaction types (choice, text, video segment changes) and handles user responses.
 - **Analytics System:** Provides a flexible hook system for tracking player and interaction events.
 - **Segment Manager:** Handles seamless transitions between different video segments.
+- **Stream Delivery Manager (`StreamDeliveryManager`):** Handles proactive signed-URL background pre-fetching, multi-CDN fallback URLs with per-CDN cooldowns, and bounded `401`/`403` mid-playback recovery.
 - **Centralized Types:** Defines all core types and interfaces for consistency across the module.
 - **Basic HTML Demo:** A raw HTML demo (`examples/index.html`) to validate core functionality without frameworks.
 - **Testing Framework:** Utilizes Vitest for comprehensive unit testing.
