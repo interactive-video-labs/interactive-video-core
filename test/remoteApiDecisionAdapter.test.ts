@@ -3,7 +3,7 @@ import {
   RemoteApiDecisionAdapter,
   RemoteApiError,
   type RemoteApiSyncEvent,
-} from '../src/adapters/RemoteApiDecisionAdapter';
+} from '../src/adapters/remoteApiDecisionAdapter';
 import type { Decision } from '../src/types';
 
 describe('RemoteApiDecisionAdapter', () => {
