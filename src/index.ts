@@ -5,7 +5,7 @@ export { InteractionManager } from './interactions/interactionManager';
 export { Analytics } from './analytics';
 export { InMemoryDecisionAdapter } from './adapters/InMemoryDecisionAdapter';
 export { LocalStorageDecisionAdapter } from './adapters/localStorageDecisionAdapter';
-export { RemoteApiDecisionAdapter, RemoteApiError } from './adapters/RemoteApiDecisionAdapter';
+export { RemoteApiDecisionAdapter, RemoteApiError } from './adapters/remoteApiDecisionAdapter';
 export { WebSocketSyncTransport } from './liveSync/WebSocketSyncTransport';
 
 export * from './types';
