@@ -4,50 +4,28 @@ import type {
   PlaybackProgress,
   RemoteApiDecisionAdapterOptions,
   RemoteApiSyncOperation,
-} from '../types';
-
-export type {
-  PlaybackProgress,
-  RemoteApiDecisionAdapterOptions,
-  RemoteApiSyncEvent,
-  RemoteApiSyncOperation,
-} from '../types';
-
-export class RemoteApiError extends Error {
-  constructor(
-    message: string,
-    public readonly status?: number,
-    public readonly url?: string,
-    options?: ErrorOptions,
-  ) {
-    super(message, options);
-    this.name = 'RemoteApiError';
-  }
-}
+} from '../../types';
+import { resolveDecisionEndpoint, resolveProgressEndpoint } from './endpoint';
+import { RemoteApiError } from './errors';
+import { parseDecisionHistoryResponse, parsePlaybackProgressResponse } from './parsers';
 
 /**
  * Persists decisions and playback progress using a configurable JSON API.
  * Endpoint paths may include `{sessionId}` and `{userId}` placeholders.
  */
 export class RemoteApiDecisionAdapter implements DecisionAdapter {
-  private readonly baseUrl: string;
   private readonly options: RemoteApiDecisionAdapterOptions;
   private readonly requestFetch: typeof fetch;
 
   constructor(options: RemoteApiDecisionAdapterOptions) {
     this.options = options;
-    let baseUrlEnd = options.baseUrl.length;
-    while (baseUrlEnd > 0 && options.baseUrl[baseUrlEnd - 1] === '/') {
-      baseUrlEnd--;
-    }
-    this.baseUrl = options.baseUrl.slice(0, baseUrlEnd);
     this.requestFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   }
 
   async saveDecision(decision: Decision): Promise<void> {
     await this.request(
       'saveDecision',
-      this.decisionEndpoint(),
+      resolveDecisionEndpoint(this.options),
       {
         method: 'POST',
         body: JSON.stringify({
@@ -63,33 +41,16 @@ export class RemoteApiDecisionAdapter implements DecisionAdapter {
   async getDecisionHistory(): Promise<Decision[]> {
     return this.request(
       'getDecisionHistory',
-      this.decisionEndpoint(),
+      resolveDecisionEndpoint(this.options),
       { method: 'GET' },
-      async (response) => {
-        const payload: unknown = await response.json();
-        const history = Array.isArray(payload)
-          ? payload
-          : payload && typeof payload === 'object' && 'decisions' in payload
-            ? payload.decisions
-            : undefined;
-
-        if (!Array.isArray(history)) {
-          throw new RemoteApiError(
-            'The decision history response must contain a decisions array.',
-            undefined,
-            response.url,
-          );
-        }
-
-        return history as Decision[];
-      },
+      parseDecisionHistoryResponse,
     );
   }
 
   async clearDecisionHistory(): Promise<void> {
     await this.request(
       'clearDecisionHistory',
-      this.decisionEndpoint(),
+      resolveDecisionEndpoint(this.options),
       { method: 'DELETE' },
       async () => undefined,
     );
@@ -98,7 +59,7 @@ export class RemoteApiDecisionAdapter implements DecisionAdapter {
   async savePlaybackProgress(progress: PlaybackProgress): Promise<void> {
     await this.request(
       'savePlaybackProgress',
-      this.progressEndpoint(),
+      resolveProgressEndpoint(this.options),
       {
         method: 'PUT',
         body: JSON.stringify({
@@ -114,49 +75,10 @@ export class RemoteApiDecisionAdapter implements DecisionAdapter {
   async getPlaybackProgress(): Promise<PlaybackProgress | null> {
     return this.request(
       'getPlaybackProgress',
-      this.progressEndpoint(),
+      resolveProgressEndpoint(this.options),
       { method: 'GET' },
-      async (response) => {
-        const payload: unknown = await response.json();
-        if (payload === null) return null;
-
-        const progress =
-          payload && typeof payload === 'object' && 'progress' in payload
-            ? payload.progress
-            : payload;
-        if (
-          !progress ||
-          typeof progress !== 'object' ||
-          !('position' in progress) ||
-          typeof progress.position !== 'number'
-        ) {
-          throw new RemoteApiError(
-            'The playback progress response must contain a numeric position.',
-            undefined,
-            response.url,
-          );
-        }
-
-        return progress as PlaybackProgress;
-      },
+      parsePlaybackProgressResponse,
     );
-  }
-
-  private decisionEndpoint(): string {
-    return this.endpoint(this.options.endpoints?.decisions ?? 'sessions/{sessionId}/decisions');
-  }
-
-  private progressEndpoint(): string {
-    return this.endpoint(
-      this.options.endpoints?.playbackProgress ?? 'sessions/{sessionId}/progress',
-    );
-  }
-
-  private endpoint(path: string): string {
-    const expandedPath = path
-      .replace(/\{sessionId\}/g, encodeURIComponent(this.options.sessionId))
-      .replace(/\{userId\}/g, encodeURIComponent(this.options.userId ?? ''));
-    return new URL(expandedPath, `${this.baseUrl}/`).toString();
   }
 
   private async request<T>(

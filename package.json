@@ -2,6 +2,7 @@
   "name": "@interactive-video-labs/core",
   "version": "0.3.11",
   "description": "Framework-agnostic interactive video engine core",
+  "type": "module",
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
@@ -33,7 +34,10 @@
     "education",
     "state-machine"
   ],
-  "author": "Taj",
+  "author": {
+    "name": "Taj",
+    "email": "tajulislamj200@gmail.com"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
