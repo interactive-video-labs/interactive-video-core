@@ -1,5 +1,5 @@
 import { defineConfig } from 'tsup';
-import pkg from './package.json';
+import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig((options) => ({
   entry: ['src/index.ts'],
