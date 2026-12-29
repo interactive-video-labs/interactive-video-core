@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TimelineDebugger } from '../src/diagnostics/timelineDebugger';
+import { TimelineDebugger } from '../src/diagnostics';
 import { CuePoint, PlayerState } from '../src/types';
 
 describe('TimelineDebugger', () => {
