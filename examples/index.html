@@ -67,13 +67,16 @@
       .controls {
         margin-top: 20px;
         display: flex;
+        flex-wrap: wrap;
         gap: 10px;
+        max-width: 800px;
+        justify-content: center;
       }
 
       button,
       select {
-        padding: 10px 20px;
-        font-size: 16px;
+        padding: 10px 16px;
+        font-size: 14px;
         cursor: pointer;
       }
 
@@ -85,7 +88,7 @@
         border: 1px solid #eee;
         padding: 15px;
         box-shadow: 0 0 5px rgba(0, 0, 0, 0.05);
-        max-height: 200px;
+        max-height: 240px;
         overflow-y: auto;
       }
 
@@ -119,24 +122,25 @@
     </div>
 
     <div id="protection-status">
-      Protection active: context menu blocked, download/PiP controls disabled, save shortcut blocked
+      Protection active: prefetch + multi-CDN failover + bounded 401/403 recovery
     </div>
     <div id="log"></div>
 
     <script type="module">
       import { IVLabsPlayer } from '../dist/index.mjs';
 
-      // Points to static/data/ivlabs-player-config.json once served
       const CONFIG_URL = 'https://interactive-video-labs.github.io/data/ivlabs-player-config.json';
 
       const logElement = document.getElementById('log');
+      const statusElement = document.getElementById('protection-status');
       let player = null;
       let baseConfig = null;
+      let refreshCounter = 0;
 
       const log = (message) => {
         console.log(message);
         const p = document.createElement('p');
-        p.textContent = message; // safe – no HTML parsing
+        p.textContent = message;
         logElement.appendChild(p);
         logElement.scrollTop = logElement.scrollHeight;
       };
@@ -164,25 +168,52 @@
         const loadedConfig = await loadConfig();
         const decisionAdapterType = document.getElementById('decisionAdapterType').value;
         const initialExpiry = Date.now() + 30_000;
+        const primaryUrl = loadedConfig.videoUrl;
 
         const playerConfig = {
           ...loadedConfig,
           protection: {
             ...(loadedConfig.protection ?? {}),
             expiresAt: initialExpiry,
-            onStreamTokenExpiring: async ({ videoUrl, expiresAt }) => {
-              log('Stream token refresh requested.');
-
-              // Replace this demo response with a signed URL returned by your authorization API.
-              const nextExpiry = Date.now() + 30_000;
+            refreshBeforeExpiryMs: 10_000,
+            prefetchLeadMs: 8_000,
+            cdnCooldownMs: 15_000,
+            maxUnauthorizedRetries: 2,
+            fallbackUrls: [
+              {
+                id: 'cdn-fallback-1',
+                url: primaryUrl,
+                expiresAt: initialExpiry + 60_000,
+              },
+            ],
+            resolveMediaRequest: async ({ url, kind, attempt }) => {
+              log(`resolveMediaRequest [${kind}] attempt=${attempt}: ${url}`);
+              return { url, credentials: 'same-origin' };
+            },
+            onProtectionEvent: (event) => {
+              const summary = `Protection event: ${event.type} ${JSON.stringify(event.detail ?? {})}`;
+              log(summary);
+              statusElement.textContent = summary;
+            },
+            onStreamTokenExpiring: async (ctx) => {
+              refreshCounter += 1;
               log(
-                `Stream token refreshed (demo): ${videoUrl} ` +
-                  `(previous expiry ${new Date(expiresAt).toISOString()})`,
+                `Token refresh #${refreshCounter} reason=${ctx.reason ?? 'expiring'} ` +
+                  `t=${(ctx.currentTime ?? 0).toFixed(1)}s ` +
+                  `status=${ctx.statusCode ?? 'n/a'} failedUrl=${ctx.failedUrl ?? 'none'}`,
               );
 
+              const nextExpiry = Date.now() + 30_000;
               return {
-                signedUrl: videoUrl,
+                signedUrl: ctx.failedUrl && ctx.reason === 'unauthorized' ? primaryUrl : ctx.videoUrl,
                 expiresAt: nextExpiry,
+                fallbackUrls: [
+                  {
+                    id: 'cdn-fallback-1',
+                    url: primaryUrl,
+                    expiresAt: nextExpiry + 60_000,
+                  },
+                ],
               };
             },
           },
@@ -211,7 +242,11 @@
           log(`Analytics Event: onSessionEnd - ${JSON.stringify(payload)}`);
         });
 
-        log('IVLabsPlayer initialized.');
+        player.on('ERROR', (payload) => {
+          log(`Analytics Event: ERROR - ${JSON.stringify(payload)}`);
+        });
+
+        log('IVLabsPlayer initialized with prefetch + failover + 401/403 recovery.');
       };
 
       document.getElementById('playButton').addEventListener('click', () => {
@@ -225,7 +260,7 @@
       document.getElementById('destroyButton').addEventListener('click', () => {
         if (player) {
           player.destroy();
-          log('Player destroyed.');
+          log('Player destroyed (timers, listeners, and pending refresh state cleared).');
           player = null;
         }
       });
